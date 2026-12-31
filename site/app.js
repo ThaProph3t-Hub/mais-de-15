@@ -1,0 +1,174 @@
+"use strict";
+const $ = (s, r = document) => r.querySelector(s), main = $("#main");
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const num = (x, c = 2) => x.toFixed(c).replace(".", ",");
+const pct = (x, c = 0) => num(x * 100, c) + "%";
+const POR_DIA = 5;
+const ler = (k, v) => { try { return JSON.parse(localStorage.getItem(k)) ?? v; } catch { return v; } };
+const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+let D, H = {}, T = null, ecra = "jogos", dia = null;
+let apostas = ler("apostas", {}), regra = null, modo = ler("modo", "tres");
+const MODOS = { tres: "As 4 regras", anterior: "Regra anterior", duas: "As duas juntas" };
+if (!MODOS[modo]) modo = "tres";
+const conta = h => [...h].filter(x => x === "1").length, soma = u => u.reduce((a, b) => a + b, 0);
+const hojeISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const HOJE = new URLSearchParams(location.search).get("hoje") || hojeISO();
+const nomeDia = (d, curto) => {
+  const n = Math.round((new Date(d) - new Date(HOJE)) / 864e5);
+  if (n === 0) return "Hoje"; if (n === 1) return "Amanhã";
+  return new Date(d + "T12:00").toLocaleDateString("pt-PT", curto ? { day: "numeric", month: "short" } : { weekday: "short", day: "numeric", month: "short" });
+};
+const minimo = p => Math.ceil(100 / p - 1e-9) / 100;
+// Uma linha por condição: [texto, liga, casa, fora] ou [texto, confronto]. Cada célula é [valor, cumpre].
+const linhas = j => {
+  const h = j.h2h, c = conta(h), l = [], n = i => modo === "tres" ? i + ". " : "";
+  if (modo !== "anterior") l.push(
+    [n(1) + "Golos marcados por jogo", null, [num(j.H.gm, 1), j.H.gm >= regra.gm], [num(j.A.gm, 1), j.A.gm >= regra.gm]],
+    [n(2) + "Entre si, com 2+ golos", [h ? `${c} em ${h.length}` : "sem jogos", h.length >= D.minH2H && c / h.length >= regra.h2h]],
+    [n(3) + "Últimos 5, com 2+ golos", null, [soma(j.H.ult) + " em 5", soma(j.H.ult) >= regra.l5], [soma(j.A.ult) + " em 5", soma(j.A.ult) >= regra.l5]]);
+  if (modo !== "tres") l.push(
+    ["Jogos com 2+ golos", [pct(j.liga.p15), j.liga.p15 >= regra.p15], [pct(j.H.p15), j.H.p15 >= regra.p15], [pct(j.A.p15), j.A.p15 >= regra.p15]],
+    ["Golos por jogo", null, [num(j.H.media, 1), j.H.media > regra.media], [num(j.A.media, 1), j.A.media > regra.media]],
+    ["Marca na 1.ª parte", null, [pct(j.H.parte1), j.H.parte1 >= regra.parte1], [pct(j.A.parte1), j.A.parte1 >= regra.parte1]]);
+  return l;
+};
+const falhas = j => linhas(j).filter(l => l.slice(1).some(c => c && !c[1])).length;
+const lerOdd = s => { const x = parseFloat(String(s).replace(",", ".")); return x > 1 && x < 100 ? x : null; };
+
+const cruz = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4C8 8 12 12 17 17M16 3C12 8 8 12 4 17"/></svg>';
+const cel = (c, n = 1) => c ? `<td colspan="${n}" class="${c[1] ? "sim" : "nao"}">${c[1] ? cruz : ""}${c[0]}<span class="so-leitor">${c[1] ? " cumpre" : " não cumpre"}</span></td>` : '<td class="nada"></td>';
+function talao(j) {
+  const lg = modo !== "tres", a = apostas[j.id], m = minimo(j.p);
+  return `<article class="jogo" data-id="${esc(j.id)}"><div class="corpo">
+  <div class="quando">${j.t ? esc(j.t) + ", " : ""}${esc(D.ligas[j.div])}</div>
+  <h3>${esc(j.h)} – ${esc(j.a)}</h3>
+  <table class="grelha"><colgroup><col>${lg ? "<col>" : ""}<col><col></colgroup>
+  <thead><tr><td class="nada"></td>${lg ? '<th scope="col">Liga</th>' : ""}<th scope="col">Casa</th><th scope="col">Fora</th></tr></thead><tbody>
+  ${linhas(j).map(([t, ...c]) => `<tr><th scope="row">${t}</th>${c.length === 1 ? (lg ? cel(null) : "") + cel(c[0], 2) : (lg ? cel(c[0]) : "") + cel(c[1]) + cel(c[2])}</tr>`).join("")}
+  </tbody></table></div>
+  <div class="canhoto"><div>${modo === "tres" ? "4. Odd mínima" : "Odd mínima"}<b>${num(m)}</b>${pct(j.p)} de probabilidade</div>
+  <label>Odd da sua casa<input inputmode="decimal" autocomplete="off" placeholder="ex.: ${num(m)}" value="${a ? num(a.odd) : ""}" ${a ? "readonly" : ""}></label>
+  <div class="vered" role="status"></div>
+  <button class="guardar${a ? " sai" : ""}" ${a ? "" : "hidden"}>${a ? "Retirar do registo" : "Registar aposta"}</button></div></article>`;
+}
+function vered(art) {
+  const j = D.jogos.find(x => x.id === art.dataset.id), o = lerOdd($("input", art).value), v = $(".vered", art), b = $(".guardar", art);
+  const reg = !!apostas[j.id];
+  v.className = "vered"; v.textContent = ""; b.hidden = !reg && !o;
+  if (!o) return;
+  const bom = o >= minimo(j.p);
+  v.classList.add(bom ? "bom" : "mau");
+  const e = (j.p - 1 / o) * 100;
+  v.textContent = `${bom ? "Tem vantagem" : "Sem vantagem, não aposte"}: a odd exige ${pct(1 / o, 1)} e estimamos ${pct(j.p, 1)} (${e < 0 ? "−" : "+"}${num(Math.abs(e), 1)} pontos).`;
+}
+const escolha = () => `<div class="modos" role="group" aria-label="Regra">${Object.entries(MODOS).map(([k, t]) => `<button data-modo="${k}" aria-pressed="${k === modo}">${t}</button>`).join("")}</div>`;
+function jogos() {
+  const dias = [...new Set([HOJE, ...D.jogos.map(j => j.d)])].filter(d => d >= HOJE).sort();
+  if (!dias.includes(dia)) dia = HOJE;
+  const doDia = D.jogos.filter(j => j.d === dia).sort((a, b) => b.p - a.p);
+  const bons = doDia.filter(j => !falhas(j)), quase = doDia.filter(j => falhas(j) === 1).slice(0, 5);
+  const idade = (Date.now() - new Date(D.atualizado)) / 36e5;
+  let h = "";
+  if (idade > 40 && !location.search) h += `<p class="aviso">Os dados são de ${new Date(D.atualizado).toLocaleDateString("pt-PT")}. A atualização diária pode ter parado: veja o separador Actions no GitHub.</p>`;
+  h += escolha() + `<div class="dias">${dias.map(d => `<button data-dia="${d}" aria-pressed="${d === dia}">${nomeDia(d)}</button>`).join("")}</div>`;
+  if (!doDia.length) h += `<p class="vazio">${dia === HOJE ? "Hoje não há" : "Não há"} jogos para analisar nestas ligas.${D.semDados ? " No início da época, cada equipa precisa de " + D.minJogos + " jogos antes de entrar na análise." : ""}</p>`;
+  else if (!bons.length) h += `<p class="vazio">Nenhum dos ${doDia.length} jogos deste dia cumpre ${modo === "tres" ? "as 3 primeiras regras" : modo === "duas" ? "as duas regras juntas" : "a regra anterior"}. Não apostar também é uma decisão.</p>`;
+  else h += `<p>${bons.length === 1 ? "1 jogo cumpre" : bons.length + " jogos cumprem"} ${modo === "tres" ? "as 3 primeiras regras" : "todas as condições"}, em ${doDia.length} analisados.${modo === "tres" ? " Escreva a odd da sua casa para verificar a 4.ª." : ""}${bons.length > POR_DIA ? ` Estes são os ${POR_DIA} mais prováveis.` : ""}</p>` + bons.slice(0, POR_DIA).map(talao).join("");
+  if (quase.length) h += `<details class="quase"><summary>Jogos que falham só uma condição (${quase.length})</summary>${quase.map(talao).join("")}</details>`;
+  h += `<details class="regra"><summary>Ajustar os limites</summary>
+  ${modo !== "anterior" ? ctl("gm", "Golos marcados por jogo por cada equipa, pelo menos", .8, 2, .1, fmt.gm) + ctl("h2h", "Jogos entre si com 2+ golos, pelo menos", .5, 1, .05, pct) + ctl("l5", "Dos últimos 5 jogos de cada equipa, com 2+ golos pelo menos", 2, 5, 1, String) : ""}
+  ${modo !== "tres" ? ctl("p15", "Jogos com 2+ golos (liga e equipas), pelo menos", .6, .95, .05, pct) + ctl("media", "Golos por jogo de cada equipa, mais de", 2, 4, .1, fmt.media) + ctl("parte1", "Equipa marca na 1.ª parte, pelo menos", .3, .8, .05, pct) : ""}
+  <p>O registo das sugestões e o teste usam sempre os valores originais.</p><button class="simples" data-repor>Repor os valores originais</button></details>`;
+  main.innerHTML = h; main.querySelectorAll(".jogo").forEach(vered);
+}
+const fmt = { gm: x => num(x, 1), h2h: pct, l5: String, p15: pct, parte1: pct, media: x => num(x, 1) };
+const ctl = (k, t, a, b, s, f) => `<label>${t}<output id="o-${k}">${f(regra[k])}</output><input type="range" data-regra="${k}" min="${a}" max="${b}" step="${s}" value="${regra[k]}"></label>`;
+
+function resolver() {
+  let mudou = false;
+  for (const [id, a] of Object.entries(apostas)) if (!a.res) {
+    const [div, d, h, f] = id.split("|");
+    const k = Object.keys(D.resultados).find(k => { const x = k.split("|"); return x[0] === div && x[2] === h && x[3] === f && Math.abs(new Date(x[1]) - new Date(d)) <= 1728e5; });
+    if (k) { a.res = D.resultados[k]; mudou = true; }
+  }
+  if (mudou) gravar("apostas", apostas);
+}
+const saldo = l => l.reduce((s, a) => s + (a.res[0] + a.res[1] > 1 ? a.odd - 1 : -1), 0);
+const res = r => !r ? "Por jogar" : r === "adiado" ? "Adiado" : `<span class="${r[0] + r[1] > 1 ? "certo" : "falha"}">${r[0]}–${r[1]}</span>`;
+const sinal = x => (x > 0 ? "+" : x < 0 ? "−" : "") + num(Math.abs(x));
+function registo() {
+  const m = Object.entries(apostas).sort((a, b) => a[0].split("|")[1] < b[0].split("|")[1] ? 1 : -1), f = m.map(x => x[1]).filter(a => a.res);
+  let h = "<h2>As suas apostas</h2>";
+  if (!m.length) h += "<p>Ainda não registou nenhuma. No ecrã Jogos, escreva a odd da sua casa e carregue em Registar aposta. Funciona também para testar sem dinheiro.</p>";
+  else {
+    if (f.length) { const s = saldo(f), c = f.filter(a => a.res[0] + a.res[1] > 1).length;
+      h += `<p>${c} ${c === 1 ? "certa" : "certas"} em ${f.length}. Saldo de <b>${sinal(s)}</b> ${Math.abs(s) === 1 ? "unidade" : "unidades"}, apostando 1 unidade em cada jogo.</p>`; }
+    h += `<div class="rolo"><table class="lista"><thead><tr><th scope="col">Jogo</th><th scope="col">Dia</th><th scope="col">Odd</th><th scope="col">Resultado</th></tr></thead><tbody>${m.map(([id, a]) => { const x = id.split("|"); return `<tr><th scope="row">${esc(x[2])} – ${esc(x[3])}</th><td>${nomeDia(x[1], 1)}</td><td>${num(a.odd)}</td><td>${res(a.res)}</td></tr>`; }).join("")}</tbody></table></div>`;
+  }
+  h += "<p>Este registo fica só neste aparelho: o telemóvel e o computador têm registos separados.</p>";
+  const dias = Object.keys(H).sort().reverse(), t = dias.flatMap(d => H[d].filter(x => x.r.includes(modo))), g = t.filter(x => Array.isArray(x.res));
+  h += "<h2>Sugestões da aplicação</h2>" + escolha();
+  if (!t.length) h += "<p>As sugestões de cada dia ficam aqui gravadas antes dos jogos, para ver o acerto real.</p>";
+  else {
+    const c = g.filter(x => x.res[0] + x.res[1] > 1).length;
+    if (g.length) h += `<p>${c} ${c === 1 ? "certa" : "certas"} em ${g.length} (${pct(c / g.length)}). A aplicação esperava ${pct(g.reduce((s, x) => s + x.p, 0) / g.length)}.</p>`;
+    h += `<div class="rolo"><table class="lista"><thead><tr><th scope="col">Jogo</th><th scope="col">Dia</th><th scope="col">Odd mín.</th><th scope="col">Resultado</th></tr></thead><tbody>${dias.slice(0, 60).flatMap(d => H[d].filter(x => x.r.includes(modo)).map(x => `<tr><th scope="row">${esc(x.h)} – ${esc(x.a)}</th><td>${nomeDia(d, 1)}</td><td>${num(minimo(x.p))}</td><td>${res(x.res)}</td></tr>`)).join("")}</tbody></table></div>`;
+  }
+  main.innerHTML = h;
+}
+function teste() {
+  if (!T || !T.todos) { main.innerHTML = '<p class="vazio">O teste histórico aparece depois da primeira atualização completa.</p>'; return; }
+  const taxa = x => x ? pct(x.certos / x.n, 1) : "–", N = x => x ? x.n.toLocaleString("pt-PT") : "0";
+  const tab = (cab, corpo) => `<div class="rolo"><table class="lista"><thead><tr>${cab.map(c => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${corpo.map(([a, ...b]) => `<tr><th scope="row">${esc(a)}</th>${b.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const ret = x => x && x.nMercado ? `<span class="${x.retorno >= 0 ? "certo" : "falha"}">${sinal(x.retorno * 100).replace(/,(\d)\d$/, ",$1")}%</span>` : "–";
+  let h = "<h2>As regras em épocas passadas</h2>" + tab(["Regra", "Escolhas", "Certas", "Ganho"], [["Sem filtro", N(T.todos.total), taxa(T.todos.total), ret(T.todos.total)], ...Object.entries(MODOS).map(([k, t]) => [t, N(T[k].total), taxa(T[k].total), ret(T[k].total)])]);
+  h += "<p>Ganho é o resultado de apostar o mesmo valor em cada jogo, em percentagem do total apostado. É uma estimativa feita a partir das odds de mais de 2,5 golos. A 4.ª regra não entra no teste, porque depende da odd da sua casa.</p>" + escolha();
+  const r = T[modo].total;
+  if (!r) h += "<p>Esta regra não escolheu nenhum jogo nas épocas testadas.</p>";
+  else {
+    if (r.nMercado) {
+      const v = r.certosMercado - r.mercado, e = 1.96 * Math.sqrt(r.certosMercado * (1 - r.certosMercado) / r.nMercado);
+      h += `<p>Nos jogos escolhidos, as odds das casas previam ${pct(r.mercado, 1)} de acerto e houve ${pct(r.certosMercado, 1)}. ${v > e ? "A regra acertou mais do que elas previam." : v < -e ? "A regra acertou menos do que elas previam." : "A diferença cabe no acaso: a regra não mostra vantagem sobre as casas."}</p>`;
+    }
+    const g = (c, nome) => Object.entries(T[modo][c]).map(([k, x]) => [nome(k), N(x), taxa(x), taxa(T.todos[c][k])]);
+    h += "<h2>Por época</h2>" + tab(["Época", "Escolhas", "Certas", "Sem filtro"], g("epocas", k => k));
+    h += "<h2>Por liga</h2>" + tab(["Liga", "Escolhas", "Certas", "Sem filtro"], g("ligas", k => D.ligas[k] || k));
+  }
+  main.innerHTML = h;
+}
+const pintar = () => ({ jogos, registo, teste })[ecra]();
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.ecra) { ecra = b.dataset.ecra; document.querySelectorAll("nav button").forEach(x => x === b ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current")); if (D) pintar(); scrollTo(0, 0); }
+  else if (b.dataset.dia) { dia = b.dataset.dia; jogos(); }
+  else if (b.dataset.modo) { modo = b.dataset.modo; gravar("modo", modo); pintar(); $(`[data-modo=${modo}]`).focus({ preventScroll: true }); }
+  else if ("repor" in b.dataset) { regra = { ...D.regra }; gravar("regra", null); jogos(); $(".regra").open = true; }
+  else if (b.classList.contains("guardar")) {
+    const art = b.closest(".jogo"), id = art.dataset.id;
+    if (apostas[id]) delete apostas[id]; else apostas[id] = { odd: lerOdd($("input", art).value) };
+    const ok = gravar("apostas", apostas);
+    const novo = document.createElement("div"); novo.innerHTML = talao(D.jogos.find(j => j.id === id));
+    const n = novo.firstElementChild; art.replaceWith(n); vered(n);
+    if (!ok) $(".vered", n).textContent = "Este navegador não deixa guardar o registo.";
+    $(".guardar", n).focus();
+  }
+});
+document.addEventListener("input", e => {
+  const i = e.target;
+  if (i.closest(".canhoto")) vered(i.closest(".jogo"));
+  if (i.dataset.regra) $("#o-" + i.dataset.regra).textContent = fmt[i.dataset.regra](+i.value);
+});
+document.addEventListener("change", e => {
+  const k = e.target.dataset.regra; if (!k) return;
+  regra[k] = +e.target.value; gravar("regra", regra); jogos(); $(".regra").open = true; $(`[data-regra=${k}]`).focus();
+});
+const obter = f => fetch("dados/" + f, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null);
+async function iniciar() {
+  const [d, h, t] = await Promise.all(["dados.json", "historico.json", "teste.json"].map(obter));
+  if (!d) { main.innerHTML = '<p class="vazio">Ainda não há dados. Confirme a ligação à internet; se acabou de instalar, espere que a primeira atualização termine no GitHub.</p>'; return; }
+  D = d; H = h || {}; T = t; regra = { ...D.regra, ...(ler("regra", null) || {}) };
+  $("#act").textContent = `Atualizados a ${new Date(D.atualizado).toLocaleString("pt-PT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}.`;
+  resolver(); pintar();
+}
+iniciar();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

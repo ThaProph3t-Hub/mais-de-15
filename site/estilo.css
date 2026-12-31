@@ -1,0 +1,73 @@
+@font-face{font-family:Sofia;src:url(fontes/sofia-latin.woff2) format("woff2");font-weight:1 1000;font-display:swap}
+@font-face{font-family:Sofia;src:url(fontes/sofia-ext.woff2) format("woff2");font-weight:1 1000;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C0}
+:root{--papel:#e3efe7;--talao:#fafdfb;--tinta:#143d2d;--impresso:#1d5c43;--linha:#8db8a2;--caneta:#1c3fc4;--erro:#b3261e;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--papel);color:var(--tinta);font:400 17px/1.4 Sofia,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--caneta);outline-offset:2px}
+header,main,footer{max-width:860px;margin:auto;padding-inline:16px}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px;padding-top:20px;border-bottom:3px solid var(--impresso)}
+h1{margin:0;font-size:34px;font-weight:850;line-height:1;padding-bottom:10px;letter-spacing:-.01em}
+nav{display:flex;gap:4px}
+nav button{border:0;background:none;padding:10px 14px;min-height:44px;font-weight:600;cursor:pointer}
+nav button[aria-current]{background:var(--impresso);color:#fff}
+main{padding-block:16px 32px}
+h2{font-size:23px;font-weight:750;margin:24px 0 6px;line-height:1.2}
+p{margin:0 0 12px;max-width:68ch}
+.dias{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px;padding:3px}
+.dias button{flex:none;border:1.5px solid var(--impresso);background:none;padding:7px 14px;min-height:44px;cursor:pointer;font-weight:600}
+.dias button[aria-pressed=true]{background:var(--talao);box-shadow:inset 0 -4px var(--impresso)}
+.modos{display:flex;margin-bottom:14px;border:1.5px solid var(--impresso);width:fit-content;max-width:100%}
+.modos button{border:0;background:none;padding:7px 14px;min-height:44px;cursor:pointer;font-weight:600;line-height:1.15}
+.modos button+button{border-left:1.5px solid var(--impresso)}
+.modos button[aria-pressed=true]{background:var(--impresso);color:#fff}
+.aviso{border-left:5px solid var(--erro);padding:8px 12px;background:var(--talao)}
+.vazio{padding:20px 0;font-size:19px}
+/* Cada jogo é um talão: corpo impresso à esquerda, canhoto destacável à direita */
+.jogo{display:grid;grid-template-columns:1fr 208px;background:var(--talao);border:1.5px solid var(--impresso);margin-bottom:14px}
+.corpo{padding:14px 16px;min-width:0}
+.quando{font-size:15px}
+.jogo h3{margin:2px 0 10px;font-size:25px;line-height:1.12;font-weight:750;text-wrap:balance}
+.canhoto{border-left:2px dashed var(--linha);padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.canhoto b{display:block;font-size:38px;line-height:1;font-weight:800}
+.canhoto label{font-size:15px}
+.canhoto input{display:block;width:100%;height:44px;margin-top:2px;padding:4px 10px;border:1.5px solid var(--impresso);background:#fff;font-size:20px;font-weight:650;color:var(--caneta)}
+.vered{font-weight:650;min-height:1.4em}
+.vered.mau{color:var(--erro)}.vered.bom{color:var(--caneta)}
+.guardar{min-height:44px;border:0;background:var(--caneta);color:#fff;font-weight:650;cursor:pointer}
+.guardar.sai{background:none;color:var(--tinta);border:1.5px solid var(--linha)}
+table{border-collapse:collapse;width:100%}
+.grelha{table-layout:fixed;font-size:16px}
+.grelha th{font-weight:500;text-align:left;padding:4px 6px 4px 0}
+.grelha thead th{font-size:15px;text-align:center;padding:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grelha col:first-child{width:37%}
+.grelha td{border:1px solid var(--linha);text-align:center;height:36px;position:relative;font-weight:600}
+.grelha td.nada{border:0}
+/* A cruz a caneta marca cada condição cumprida */
+.grelha td svg{width:17px;height:17px;margin-right:6px;vertical-align:-2px;stroke:var(--caneta);stroke-width:3;stroke-linecap:round;fill:none}
+.so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.grelha td.nao{color:var(--erro);background:#fbeceb}
+.quase .jogo{border-color:var(--linha)}
+details{margin:18px 0}
+summary{cursor:pointer;font-weight:650;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:4px}
+.regra label{display:grid;grid-template-columns:1fr 64px;gap:0 12px;margin-bottom:14px;max-width:460px}
+.regra input{grid-column:1/-1;width:100%;height:32px;accent-color:var(--caneta)}
+.regra output{font-weight:700;text-align:right}
+.simples{min-height:44px;padding:6px 14px;border:1.5px solid var(--impresso);background:none;font-weight:600;cursor:pointer}
+.rolo{overflow-x:auto;background:var(--talao);border:1.5px solid var(--impresso);margin:8px 0 20px}
+.lista th,.lista td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--linha);white-space:nowrap}
+.lista th:first-child,.lista td:first-child{text-align:left;white-space:normal;min-width:150px}
+.lista thead th{font-weight:650;border-bottom:2px solid var(--impresso)}
+.lista tbody th{font-weight:500}
+.lista tr:last-child>*{border-bottom:0}
+.certo{color:var(--caneta);font-weight:700}.falha{color:var(--erro);font-weight:700}
+footer{padding-block:14px 32px;border-top:1.5px solid var(--linha);font-size:15px}
+@media(max-width:640px){
+  header{padding-top:12px;gap:2px}h1{font-size:30px;padding-bottom:4px}nav{width:100%}nav button{flex:1}
+  .jogo{grid-template-columns:1fr}
+  .corpo{padding:12px}.modos{width:100%}.modos button{flex:1;padding:7px 6px}
+  .canhoto{border-left:0;border-top:2px dashed var(--linha);display:grid;grid-template-columns:1fr 1fr;padding:12px;align-items:end}
+  .vered,.guardar{grid-column:1/-1}.vered:empty{display:none}
+  .grelha td svg{width:13px;height:13px;margin-right:4px}
+  .lista{font-size:16px}.lista th,.lista td{padding:8px 6px}.lista th:first-child,.lista td:first-child{min-width:0;padding-left:10px}.lista thead th{white-space:normal}
+}

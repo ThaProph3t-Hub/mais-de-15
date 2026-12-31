@@ -1,0 +1,40 @@
+# Mais de 1,5
+
+Escolhe todos os dias até 5 jogos de futebol com maior probabilidade de terem 2 ou mais golos.
+
+## Pôr a funcionar (uma só vez)
+
+1. Extraia o ficheiro .zip para uma pasta no computador.
+2. Em github.com, crie um repositório novo, **público**, por exemplo `mais-de-15`, sem acrescentar ficheiros.
+3. Na página do repositório, escolha **uploading an existing file** e arraste **tudo o que está dentro** da pasta extraída, incluindo a pasta `.github`. Carregue em **Commit changes**.
+4. Vá a **Settings > Pages** e, em **Source**, escolha **GitHub Actions**.
+5. Vá a **Actions > Atualizar aplicação > Run workflow**. A primeira vez demora alguns minutos, porque analisa dez épocas. Se já lá estiver uma tentativa falhada de antes do passo 4, ignore-a.
+6. O endereço da aplicação aparece em **Settings > Pages**.
+
+## Instalar
+
+- **Android:** abra o endereço no Chrome, menu de três pontos, **Adicionar ao ecrã principal** ou **Instalar**.
+- **Windows:** abra o endereço no Edge ou no Chrome e carregue no ícone de instalar, na barra de endereço.
+
+## As regras
+
+Cada equipa precisa de pelo menos 8 jogos na época atual. No topo do ecrã escolhe-se uma de três opções.
+
+**As 4 regras**
+1. Cada equipa marca, em média, pelo menos 1 golo por jogo.
+2. Pelo menos 80% dos jogos entre as duas (até 10, no mínimo 4) tiveram 2 ou mais golos.
+3. Forma recente: pelo menos 4 dos últimos 5 jogos de cada equipa tiveram 2 ou mais golos.
+4. A odd tem de dar vantagem: a probabilidade estimada é maior do que 1 a dividir pela odd. Exemplo: 1,15 exige 87% de acerto. Esta verifica-se quando escreve a odd da sua casa.
+
+**Regra anterior**
+- A liga e as duas equipas têm 2 ou mais golos em pelo menos 75% dos jogos.
+- Os jogos de cada equipa têm, em média, mais de 2,5 golos.
+- Cada equipa marca na 1.ª parte em pelo menos 50% dos jogos.
+
+**As duas juntas:** o jogo cumpre todas as condições.
+
+A **odd mínima** é 1 a dividir pela probabilidade estimada. Abaixo dela, a aposta perde dinheiro a longo prazo.
+
+## Atualização
+
+Corre sozinha duas vezes por dia, de manhã cedo e ao fim da tarde. A fonte publica os jogos do fim de semana à sexta e os do meio da semana à terça.
