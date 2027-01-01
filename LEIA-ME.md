@@ -1,6 +1,6 @@
-# Mais de 1,5
+# Mais de 2,5
 
-Escolhe todos os dias até 5 jogos de futebol com maior probabilidade de terem 2 ou mais golos.
+Escolhe todos os dias até 5 jogos de futebol com maior probabilidade de terem mais de 2,5 golos. O botão no topo muda para mais de 1,5.
 
 ## Pôr a funcionar (uma só vez)
 
@@ -24,7 +24,7 @@ Cada equipa precisa de pelo menos 8 jogos na época atual. No topo do ecrã esco
 1. Cada equipa marca, em média, pelo menos 1 golo por jogo.
 2. Pelo menos 80% dos jogos entre as duas (até 10, no mínimo 4) tiveram 2 ou mais golos.
 3. Forma recente: pelo menos 4 dos últimos 5 jogos de cada equipa tiveram 2 ou mais golos.
-4. A odd tem de dar vantagem: a probabilidade estimada é maior do que 1 a dividir pela odd. Exemplo: 1,15 exige 87% de acerto. Esta verifica-se quando escreve a odd da sua casa.
+4. A odd tem de dar vantagem: a probabilidade estimada é maior do que 1 a dividir pela odd. Exemplo: 1,15 exige 87% de acerto. Esta verifica-se quando escreve as odds da Betano, da Placard e da Lebull; conta a melhor.
 
 **Regra anterior**
 - A liga e as duas equipas têm 2 ou mais golos em pelo menos 75% dos jogos.
@@ -34,6 +34,8 @@ Cada equipa precisa de pelo menos 8 jogos na época atual. No topo do ecrã esco
 **As duas juntas:** o jogo cumpre todas as condições.
 
 A **odd mínima** é 1 a dividir pela probabilidade estimada. Abaixo dela, a aposta perde dinheiro a longo prazo.
+
+Em **Momento da aposta**, pode ver a odd mínima para um jogo que continue 0–0 aos 10, 15 ou 20 minutos. Depende só do tempo sem golos; não segue as odds das casas.
 
 ## Atualização
 

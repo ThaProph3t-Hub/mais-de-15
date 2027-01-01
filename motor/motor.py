@@ -5,7 +5,7 @@ from datetime import datetime
 
 LIGAS = {
     "P1": "Portugal, Primeira Liga", "E0": "Inglaterra, Premier League", "E1": "Inglaterra, Championship",
-    "E2": "Inglaterra, League One", "E3": "Inglaterra, League Two", "EC": "Inglaterra, National League",
+    "E2": "Inglaterra, League One", "E3": "Inglaterra, League Two",
     "SC0": "Escócia, Premiership", "SC1": "Escócia, Championship", "SC2": "Escócia, League One",
     "SC3": "Escócia, League Two", "D1": "Alemanha, Bundesliga", "D2": "Alemanha, 2. Bundesliga",
     "I1": "Itália, Serie A", "I2": "Itália, Serie B", "SP1": "Espanha, La Liga", "SP2": "Espanha, Segunda",
@@ -79,9 +79,9 @@ def p_mais_2(lam):
 
 
 def mercado(o, u):
-    """Probabilidade de 2+ golos implícita nas odds de mais/menos 2,5 (sem a margem da casa) e essa margem."""
+    """Probabilidades de 2+ e de 3+ golos nas odds de mais/menos 2,5, sem a margem da casa, e essa margem."""
     if not (o and u):
-        return None, None
+        return {"15": None, "25": None}, None
     margem = 1 / o + 1 / u
     alvo = (1 / o) / margem
     a, b = 0.05, 12.0
@@ -91,7 +91,7 @@ def mercado(o, u):
             a = m
         else:
             b = m
-    return p_mais_1((a + b) / 2), margem
+    return {"15": p_mais_1((a + b) / 2), "25": alvo}, margem
 
 
 class Epoca:
@@ -124,7 +124,7 @@ class Epoca:
         lm, k = media(self.golos), 8
         c = lambda v, n: (v * n + lm / 2 * k) / (n + k)
         lam = (c(H["gm"], H["n"]) * c(A["gs"], A["n"]) + c(A["gm"], A["n"]) * c(H["gs"], H["n"])) / (lm / 2)
-        return {"H": H, "A": A, "liga": {"p15": media([x > 1 for x in self.golos]), "media": lm}, "h2h": h2h, "pmod": p_mais_1(lam)}
+        return {"H": H, "A": A, "liga": {"p15": media([x > 1 for x in self.golos]), "media": lm}, "h2h": h2h, "pmod": {"15": p_mais_1(lam), "25": p_mais_2(lam)}}
 
 
 def cumpre(e, r=REGRA):
@@ -148,10 +148,12 @@ def _logit(p):
 
 
 # Pesos iniciais; o teste histórico substitui-os pelos que resultam de jogos reais.
-PESOS = {"modelo": [0.55, 0.45, 0.8], "ambos": [0.0, 0.15, 0.85, 0.3]}
+LINHAS = ("25", "15")
+PESOS = {"15": {"modelo": [0.55, 0.52, 0.4], "ambos": [0.0, 0.0, 1.0, 0.0]},
+         "25": {"modelo": [0.0, 0.5, 0.4], "ambos": [0.0, 0.0, 1.0, 0.0]}}
 
 
-def probabilidade(pmod, pmer, h2h="", pesos=PESOS):
+def probabilidade(pmod, pmer, h2h="", pesos=PESOS["25"]):
     if pmer is None:
         a, b, h = pesos["modelo"]
         z = a + b * _logit(pmod)
@@ -205,7 +207,7 @@ def percorrer(jogos, confrontos):
             e = ep.analisar(j["h"], j["a"], h)
             if e:
                 pm, margem = mercado(j["o"], j["u"])
-                linhas.append({"div": j["div"], "d": d, "y": sum(j["ft"]) > 1, "ok": cumpre(e), "s": sinal_h2h(h),
+                linhas.append({"div": j["div"], "d": d, "y": {"15": sum(j["ft"]) > 1, "25": sum(j["ft"]) > 2}, "odd": j["o"], "ok": cumpre(e), "s": sinal_h2h(h),
                                "pmod": e["pmod"], "pmer": pm, "margem": margem})
         for j in dias[d]:
             ep.juntar(j)
@@ -214,16 +216,16 @@ def percorrer(jogos, confrontos):
     return linhas
 
 
-def resumo(ls):
+def resumo(ls, x):
+    """x é a linha: '25' ou '15'. Em 2,5 a odd é a média real das casas; em 1,5 é estimada a partir dela."""
     if not ls:
         return None
-    r = {"n": len(ls), "certos": sum(l["y"] for l in ls)}
-    m = [l for l in ls if l["pmer"]]
+    r = {"n": len(ls), "certos": sum(l["y"][x] for l in ls)}
+    m = [l for l in ls if l["margem"]]
     if m:
-        # Odd de mais de 1,5 estimada a partir da de 2,5, com a mesma margem da casa
-        ret = [(1 / (l["pmer"] * l["margem"]) if l["y"] else 0) - 1 for l in m]
-        r |= {"nMercado": len(m), "certosMercado": media([l["y"] for l in m]), "mercado": media([l["pmer"] for l in m]),
-              "oddEst": media([1 / (l["pmer"] * l["margem"]) for l in m]), "retorno": media(ret)}
+        odd = lambda l: l["odd"] if x == "25" else 1 / (l["pmer"][x] * l["margem"])
+        r |= {"nMercado": len(m), "certosMercado": media([l["y"][x] for l in m]), "mercado": media([l["pmer"][x] for l in m]),
+              "odd": media([odd(l) for l in m]), "retorno": media([(odd(l) if l["y"][x] else 0) - 1 for l in m])}
     return r
 
 
@@ -238,16 +240,18 @@ def historico(por_epoca):
             linhas += [{**l, "ep": ep} for l in percorrer(js, confrontos)]
     if not linhas:
         return None, PESOS, confrontos
-    pesos = dict(PESOS)
-    if len(linhas) >= 1000:
-        pesos["modelo"] = ajustar([[_logit(l["pmod"]), l["s"]] for l in linhas], [l["y"] for l in linhas])
-    m = [l for l in linhas if l["pmer"]]
-    if len(m) >= 1000:
-        pesos["ambos"] = ajustar([[_logit(l["pmod"]), _logit(l["pmer"]), l["s"]] for l in m], [l["y"] for l in m])
-    def grupo(R, c):
-        return {k: resumo([l for l in R if l[c] == k]) for k in sorted({l[c] for l in R})}
-    rel = {"todos": {"total": resumo(linhas), "epocas": grupo(linhas, "ep"), "ligas": grupo(linhas, "div")}}
-    for n in NOMES:
-        R = [l for l in linhas if n in l["ok"]]
-        rel[n] = {"total": resumo(R), "epocas": grupo(R, "ep"), "ligas": grupo(R, "div")}
+    pesos, rel = {x: dict(PESOS[x]) for x in LINHAS}, {}
+    m = [l for l in linhas if l["margem"]]
+    for x in LINHAS:
+        if len(linhas) >= 1000:
+            pesos[x]["modelo"] = ajustar([[_logit(l["pmod"][x]), l["s"]] for l in linhas], [l["y"][x] for l in linhas])
+        if len(m) >= 1000:
+            pesos[x]["ambos"] = ajustar([[_logit(l["pmod"][x]), _logit(l["pmer"][x]), l["s"]] for l in m], [l["y"][x] for l in m])
+
+        def grupo(R, c):
+            return {k: resumo([l for l in R if l[c] == k], x) for k in sorted({l[c] for l in R})}
+        rel[x] = {}
+        for n in ("todos", *NOMES):
+            R = linhas if n == "todos" else [l for l in linhas if n in l["ok"]]
+            rel[x][n] = {"total": resumo(R, x), "epocas": grupo(R, "ep"), "ligas": grupo(R, "div")}
     return rel, pesos, confrontos

@@ -3,7 +3,7 @@ import json, os, sys, time, urllib.request
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from motor import (LIGAS, MAX_H2H, MIN_H2H, MIN_JOGOS, NOMES, PESOS, REGRA, Epoca, cumpre, historico, ler_csv,
+from motor import (LIGAS, LINHAS, MAX_H2H, MIN_H2H, MIN_JOGOS, NOMES, PESOS, REGRA, Epoca, cumpre, historico, ler_csv,
                    mercado, par, probabilidade)
 
 BASE = os.environ.get("BASE_DADOS", "https://www.football-data.co.uk").rstrip("/")
@@ -12,6 +12,7 @@ AGORA = (datetime.fromisoformat(os.environ["AGORA"]) if os.environ.get("AGORA")
          else datetime.now(ZoneInfo("Europe/Lisbon")).replace(tzinfo=None))
 HOJE = AGORA.date()
 EPOCAS_TESTE, POR_DIA = 10, 5
+VERSAO = 2  # muda quando o teste histórico tem de ser refeito
 
 
 def buscar(caminho, tentativas=3):
@@ -78,7 +79,7 @@ def main():
 
     teste = ler("teste.json", None)
     confrontos = ler("confrontos.json", None)
-    if not teste or not confrontos or teste.get("epoca") != ano or date.fromisoformat(teste["feito"]) < HOJE - timedelta(days=30):
+    if not teste or not confrontos or teste.get("versao") != VERSAO or teste.get("epoca") != ano or date.fromisoformat(teste["feito"]) < HOJE - timedelta(days=30):
         print("Teste histórico")
         por_epoca = {}
         for a in range(ano - EPOCAS_TESTE, ano):
@@ -87,7 +88,7 @@ def main():
                 por_epoca[epoca_de(a)[1]] = js
         rel, pesos, confrontos = historico(por_epoca)
         if rel:
-            teste = arred({"feito": HOJE.isoformat(), "epoca": ano, "pesos": pesos, **rel})
+            teste = arred({"feito": HOJE.isoformat(), "versao": VERSAO, "epoca": ano, "pesos": pesos, **rel})
             gravar("teste.json", teste)
             gravar("confrontos.json", confrontos)
     pesos = teste["pesos"] if teste else PESOS
@@ -113,23 +114,27 @@ def main():
             sem_dados += 1
             continue
         pm, _ = mercado(j["o"], j["u"])
-        p = probabilidade(e["pmod"], pm, e["h2h"], pesos)
+        p = {"p" + x: probabilidade(e["pmod"][x], pm[x], e["h2h"], pesos[x]) for x in LINHAS}
         jogos.append({"id": "|".join(chave), "div": j["div"], "d": j["d"], "t": j["t"], "h": j["h"], "a": j["a"],
-                      "liga": e["liga"], "H": e["H"], "A": e["A"], "h2h": e["h2h"], "p": p, "r": cumpre(e)})
-    jogos.sort(key=lambda x: (x["d"], -x["p"]))
+                      "liga": e["liga"], "H": e["H"], "A": e["A"], "h2h": e["h2h"], **p, "r": cumpre(e)})
+    jogos.sort(key=lambda x: (x["d"], -x["p25"]))
 
-    # Histórico: as escolhas de cada dia ficam gravadas antes dos jogos e nunca mais mudam.
-    hist = ler("historico.json", {})
-    hoje = HOJE.isoformat()
-    if hoje not in hist:
-        hora = AGORA.strftime("%H:%M")
-        livres = [j for j in jogos if j["d"] == hoje and (not j["t"] or j["t"] > hora)]
+    # Histórico: grava-se já de véspera, porque o GitHub pode atrasar a atualização da manhã.
+    # Até ao próprio dia as escolhas podem ser melhoradas; depois disso nunca mais mudam.
+    hist = {d: v for d, v in ((d, [x for x in v if x["div"] in LIGAS and "p25" in x]) for d, v in ler("historico.json", {}).items()) if v}
+    hoje, hora = HOJE.isoformat(), AGORA.strftime("%H:%M")
+    for dia in sorted({j["d"] for j in jogos}):
+        if dia == hoje and dia in hist:
+            continue
+        livres = [j for j in jogos if j["d"] == dia and (dia > hoje or not j["t"] or j["t"] > hora)]
         esc = {}
         for n in NOMES:  # os melhores de cada regra, para as poder comparar
             for j in [j for j in livres if n in j["r"]][:POR_DIA]:
-                esc.setdefault(j["id"], {k: j[k] for k in ("id", "div", "t", "h", "a", "p")} | {"r": [], "res": None})["r"].append(n)
+                esc.setdefault(j["id"], {k: j[k] for k in ("id", "div", "t", "h", "a", "p25", "p15")} | {"r": [], "res": None})["r"].append(n)
         if esc:
-            hist[hoje] = list(esc.values())
+            hist[dia] = list(esc.values())
+        else:
+            hist.pop(dia, None)
 
     resultados = {(j["div"], j["h"], j["a"]): j for js in atual.values() for j in js if j["ft"]}
     for dia, es in hist.items():

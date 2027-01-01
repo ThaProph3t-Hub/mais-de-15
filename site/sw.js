@@ -1,5 +1,5 @@
 // Rede primeiro; sem internet, mostra a última versão guardada.
-const C = "over15-v3";
+const C = "over15-v4";
 const BASE = ["./", "index.html", "estilo.css", "app.js", "fontes/sofia-latin.woff2", "manifest.webmanifest", "icone-192.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(C).then(c => c.addAll(BASE)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));

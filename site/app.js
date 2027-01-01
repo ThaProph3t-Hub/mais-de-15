@@ -10,6 +10,19 @@ let D, H = {}, T = null, ecra = "jogos", dia = null;
 let apostas = ler("apostas", {}), regra = null, modo = ler("modo", "tres");
 const MODOS = { tres: "As 4 regras", anterior: "Regra anterior", duas: "As duas juntas" };
 if (!MODOS[modo]) modo = "tres";
+let linha = ler("linha", "25") === "15" ? "15" : "25";
+const LINHA = { 25: "2,5", 15: "1,5" }, CASAS = ["Betano", "Placard", "Lebull"];
+const certa = (r, l) => r[0] + r[1] > (l === "25" ? 2 : 1);
+const P = j => j["p" + linha], chave = id => linha === "25" ? id + "|25" : id, linhaDe = k => k.split("|")[4] || "15";
+// Ao vivo com 0–0: parte dos golos que costuma já ter acontecido a cada minuto (2.562 golos medidos)
+const MOMENTOS = { 0: 0, 10: .08, 15: .12, 20: .16 };
+const mais = (l, k) => 1 - Math.exp(-l) * (k === "25" ? 1 + l + l * l / 2 : 1 + l);
+function pAos(j, min) {
+  if (!+min) return P(j);
+  let a = .01, b = 12;
+  for (let i = 0; i < 50; i++) { const m = (a + b) / 2; if (mais(m, linha) < P(j)) a = m; else b = m; }
+  return mais((a + b) / 2 * (1 - MOMENTOS[min]), linha);
+}
 const conta = h => [...h].filter(x => x === "1").length, soma = u => u.reduce((a, b) => a + b, 0);
 const hojeISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const HOJE = new URLSearchParams(location.search).get("hoje") || hojeISO();
@@ -38,7 +51,7 @@ const lerOdd = s => { const x = parseFloat(String(s).replace(",", ".")); return 
 const cruz = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4C8 8 12 12 17 17M16 3C12 8 8 12 4 17"/></svg>';
 const cel = (c, n = 1) => c ? `<td colspan="${n}" class="${c[1] ? "sim" : "nao"}">${c[1] ? cruz : ""}${c[0]}<span class="so-leitor">${c[1] ? " cumpre" : " não cumpre"}</span></td>` : '<td class="nada"></td>';
 function talao(j) {
-  const lg = modo !== "tres", a = apostas[j.id], m = minimo(j.p);
+  const lg = modo !== "tres", a = apostas[chave(j.id)], mm = a ? a.min || 0 : 0;
   return `<article class="jogo" data-id="${esc(j.id)}"><div class="corpo">
   <div class="quando">${j.t ? esc(j.t) + ", " : ""}${esc(D.ligas[j.div])}</div>
   <h3>${esc(j.h)} – ${esc(j.a)}</h3>
@@ -46,26 +59,34 @@ function talao(j) {
   <thead><tr><td class="nada"></td>${lg ? '<th scope="col">Liga</th>' : ""}<th scope="col">Casa</th><th scope="col">Fora</th></tr></thead><tbody>
   ${linhas(j).map(([t, ...c]) => `<tr><th scope="row">${t}</th>${c.length === 1 ? (lg ? cel(null) : "") + cel(c[0], 2) : (lg ? cel(c[0]) : "") + cel(c[1]) + cel(c[2])}</tr>`).join("")}
   </tbody></table></div>
-  <div class="canhoto"><div>${modo === "tres" ? "4. Odd mínima" : "Odd mínima"}<b>${num(m)}</b>${pct(j.p)} de probabilidade</div>
-  <label>Odd da sua casa<input inputmode="decimal" autocomplete="off" placeholder="ex.: ${num(m)}" value="${a ? num(a.odd) : ""}" ${a ? "readonly" : ""}></label>
+  <div class="canhoto"><label>Momento da aposta<select class="momento" ${a ? "disabled" : ""}>${Object.keys(MOMENTOS).map(t => `<option value="${t}" ${+t === mm ? "selected" : ""}>${+t ? `0–0 aos ${t} min` : "Antes do jogo"}</option>`).join("")}</select></label>
+  <div class="min">${modo === "tres" ? "4. Odd mínima" : "Odd mínima"}<b></b><span></span></div>
+  <div class="casas">${CASAS.map(c => `<label>${c}<input data-casa="${c}" inputmode="decimal" autocomplete="off" value="${a && a.odds && a.odds[c] ? num(a.odds[c]) : a && !a.odds && c === CASAS[0] ? num(a.odd) : ""}" ${a ? "readonly" : ""}></label>`).join("")}</div>
   <div class="vered" role="status"></div>
   <button class="guardar${a ? " sai" : ""}" ${a ? "" : "hidden"}>${a ? "Retirar do registo" : "Registar aposta"}</button></div></article>`;
 }
+function lerCasas(art) {
+  const odds = {};
+  art.querySelectorAll("[data-casa]").forEach(i => { const o = lerOdd(i.value); if (o) odds[i.dataset.casa] = o; });
+  const casa = Object.keys(odds).sort((a, b) => odds[b] - odds[a])[0];
+  return { odds, casa, odd: odds[casa], min: +$(".momento", art).value };
+}
 function vered(art) {
-  const j = D.jogos.find(x => x.id === art.dataset.id), o = lerOdd($("input", art).value), v = $(".vered", art), b = $(".guardar", art);
-  const reg = !!apostas[j.id];
-  v.className = "vered"; v.textContent = ""; b.hidden = !reg && !o;
+  const j = D.jogos.find(x => x.id === art.dataset.id), { odds, casa, odd: o, min } = lerCasas(art), v = $(".vered", art), b = $(".guardar", art);
+  const p = pAos(j, min), m = minimo(p);
+  $(".min b", art).textContent = num(m); $(".min span", art).textContent = pct(p) + " de probabilidade";
+  art.querySelectorAll("[data-casa]").forEach(i => i.classList.toggle("melhor", Object.keys(odds).length > 1 && odds[i.dataset.casa] === o));
+  v.className = "vered"; v.textContent = ""; b.hidden = !apostas[chave(j.id)] && !o;
   if (!o) return;
-  const bom = o >= minimo(j.p);
+  const bom = o >= m, e = (p - 1 / o) * 100;
   v.classList.add(bom ? "bom" : "mau");
-  const e = (j.p - 1 / o) * 100;
-  v.textContent = `${bom ? "Tem vantagem" : "Sem vantagem, não aposte"}: a odd exige ${pct(1 / o, 1)} e estimamos ${pct(j.p, 1)} (${e < 0 ? "−" : "+"}${num(Math.abs(e), 1)} pontos).`;
+  v.textContent = `${casa} a ${num(o)}: ${bom ? "tem vantagem" : "sem vantagem, não aposte"}. A odd exige ${pct(1 / o, 1)} e estimamos ${pct(p, 1)} (${e < 0 ? "−" : "+"}${num(Math.abs(e), 1)} pontos).`;
 }
 const escolha = () => `<div class="modos" role="group" aria-label="Regra">${Object.entries(MODOS).map(([k, t]) => `<button data-modo="${k}" aria-pressed="${k === modo}">${t}</button>`).join("")}</div>`;
 function jogos() {
   const dias = [...new Set([HOJE, ...D.jogos.map(j => j.d)])].filter(d => d >= HOJE).sort();
   if (!dias.includes(dia)) dia = HOJE;
-  const doDia = D.jogos.filter(j => j.d === dia).sort((a, b) => b.p - a.p);
+  const doDia = D.jogos.filter(j => j.d === dia).sort((a, b) => P(b) - P(a));
   const bons = doDia.filter(j => !falhas(j)), quase = doDia.filter(j => falhas(j) === 1).slice(0, 5);
   const idade = (Date.now() - new Date(D.atualizado)) / 36e5;
   let h = "";
@@ -73,7 +94,7 @@ function jogos() {
   h += escolha() + `<div class="dias">${dias.map(d => `<button data-dia="${d}" aria-pressed="${d === dia}">${nomeDia(d)}</button>`).join("")}</div>`;
   if (!doDia.length) h += `<p class="vazio">${dia === HOJE ? "Hoje não há" : "Não há"} jogos para analisar nestas ligas.${D.semDados ? " No início da época, cada equipa precisa de " + D.minJogos + " jogos antes de entrar na análise." : ""}</p>`;
   else if (!bons.length) h += `<p class="vazio">Nenhum dos ${doDia.length} jogos deste dia cumpre ${modo === "tres" ? "as 3 primeiras regras" : modo === "duas" ? "as duas regras juntas" : "a regra anterior"}. Não apostar também é uma decisão.</p>`;
-  else h += `<p>${bons.length === 1 ? "1 jogo cumpre" : bons.length + " jogos cumprem"} ${modo === "tres" ? "as 3 primeiras regras" : "todas as condições"}, em ${doDia.length} analisados.${modo === "tres" ? " Escreva a odd da sua casa para verificar a 4.ª." : ""}${bons.length > POR_DIA ? ` Estes são os ${POR_DIA} mais prováveis.` : ""}</p>` + bons.slice(0, POR_DIA).map(talao).join("");
+  else h += `<p>${bons.length === 1 ? "1 jogo cumpre" : bons.length + " jogos cumprem"} ${modo === "tres" ? "as 3 primeiras regras" : "todas as condições"}, em ${doDia.length} analisados.${modo === "tres" ? " Escreva as odds das casas para verificar a 4.ª." : ""}${bons.length > POR_DIA ? ` Estes são os ${POR_DIA} mais prováveis.` : ""}</p>` + bons.slice(0, POR_DIA).map(talao).join("");
   if (quase.length) h += `<details class="quase"><summary>Jogos que falham só uma condição (${quase.length})</summary>${quase.map(talao).join("")}</details>`;
   h += `<details class="regra"><summary>Ajustar os limites</summary>
   ${modo !== "anterior" ? ctl("gm", "Golos marcados por jogo por cada equipa, pelo menos", .8, 2, .1, fmt.gm) + ctl("h2h", "Jogos entre si com 2+ golos, pelo menos", .5, 1, .05, pct) + ctl("l5", "Dos últimos 5 jogos de cada equipa, com 2+ golos pelo menos", 2, 5, 1, String) : ""}
@@ -93,59 +114,65 @@ function resolver() {
   }
   if (mudou) gravar("apostas", apostas);
 }
-const saldo = l => l.reduce((s, a) => s + (a.res[0] + a.res[1] > 1 ? a.odd - 1 : -1), 0);
-const res = r => !r ? "Por jogar" : r === "adiado" ? "Adiado" : `<span class="${r[0] + r[1] > 1 ? "certo" : "falha"}">${r[0]}–${r[1]}</span>`;
+const res = (r, l) => !r ? "Por jogar" : r === "adiado" ? "Adiado" : `<span class="${certa(r, l) ? "certo" : "falha"}">${r[0]}–${r[1]}</span>`;
 const sinal = x => (x > 0 ? "+" : x < 0 ? "−" : "") + num(Math.abs(x));
 function registo() {
-  const m = Object.entries(apostas).sort((a, b) => a[0].split("|")[1] < b[0].split("|")[1] ? 1 : -1), f = m.map(x => x[1]).filter(a => a.res);
+  const m = Object.entries(apostas).sort((a, b) => a[0].split("|")[1] < b[0].split("|")[1] ? 1 : -1), f = m.filter(x => x[1].res);
   let h = "<h2>As suas apostas</h2>";
-  if (!m.length) h += "<p>Ainda não registou nenhuma. No ecrã Jogos, escreva a odd da sua casa e carregue em Registar aposta. Funciona também para testar sem dinheiro.</p>";
+  if (!m.length) h += "<p>Ainda não registou nenhuma. No ecrã Jogos, escreva as odds das casas e carregue em Registar aposta. Funciona também para testar sem dinheiro.</p>";
   else {
-    if (f.length) { const s = saldo(f), c = f.filter(a => a.res[0] + a.res[1] > 1).length;
-      h += `<p>${c} ${c === 1 ? "certa" : "certas"} em ${f.length}. Saldo de <b>${sinal(s)}</b> ${Math.abs(s) === 1 ? "unidade" : "unidades"}, apostando 1 unidade em cada jogo.</p>`; }
-    h += `<div class="rolo"><table class="lista"><thead><tr><th scope="col">Jogo</th><th scope="col">Dia</th><th scope="col">Odd</th><th scope="col">Resultado</th></tr></thead><tbody>${m.map(([id, a]) => { const x = id.split("|"); return `<tr><th scope="row">${esc(x[2])} – ${esc(x[3])}</th><td>${nomeDia(x[1], 1)}</td><td>${num(a.odd)}</td><td>${res(a.res)}</td></tr>`; }).join("")}</tbody></table></div>`;
+    if (f.length) { const c = f.filter(([k, a]) => certa(a.res, linhaDe(k))), s = c.reduce((t, x) => t + x[1].odd, 0) - f.length;
+      h += `<p>${c.length} ${c.length === 1 ? "certa" : "certas"} em ${f.length}. Saldo de <b>${sinal(s)}</b> ${Math.abs(s) === 1 ? "unidade" : "unidades"}, apostando 1 unidade em cada jogo.</p>`; }
+    h += `<div class="rolo"><table class="lista"><thead><tr><th scope="col">Jogo</th><th scope="col">Dia</th><th scope="col">Odd</th><th scope="col">Resultado</th></tr></thead><tbody>${m.map(([id, a]) => { const x = id.split("|"), l = linhaDe(id); return `<tr><th scope="row">${esc(x[2])} – ${esc(x[3])}<small>Mais de ${LINHA[l]}${a.casa ? ", " + esc(a.casa) : ""}${a.min ? `, 0–0 aos ${a.min} min` : ""}</small></th><td>${nomeDia(x[1], 1)}</td><td>${num(a.odd)}</td><td>${res(a.res, l)}</td></tr>`; }).join("")}</tbody></table></div>`;
   }
   h += "<p>Este registo fica só neste aparelho: o telemóvel e o computador têm registos separados.</p>";
   const dias = Object.keys(H).sort().reverse(), t = dias.flatMap(d => H[d].filter(x => x.r.includes(modo))), g = t.filter(x => Array.isArray(x.res));
-  h += "<h2>Sugestões da aplicação</h2>" + escolha();
+  h += `<h2>Sugestões para mais de ${LINHA[linha]}</h2>` + escolha();
   if (!t.length) h += "<p>As sugestões de cada dia ficam aqui gravadas antes dos jogos, para ver o acerto real.</p>";
   else {
-    const c = g.filter(x => x.res[0] + x.res[1] > 1).length;
-    if (g.length) h += `<p>${c} ${c === 1 ? "certa" : "certas"} em ${g.length} (${pct(c / g.length)}). A aplicação esperava ${pct(g.reduce((s, x) => s + x.p, 0) / g.length)}.</p>`;
-    h += `<div class="rolo"><table class="lista"><thead><tr><th scope="col">Jogo</th><th scope="col">Dia</th><th scope="col">Odd mín.</th><th scope="col">Resultado</th></tr></thead><tbody>${dias.slice(0, 60).flatMap(d => H[d].filter(x => x.r.includes(modo)).map(x => `<tr><th scope="row">${esc(x.h)} – ${esc(x.a)}</th><td>${nomeDia(d, 1)}</td><td>${num(minimo(x.p))}</td><td>${res(x.res)}</td></tr>`)).join("")}</tbody></table></div>`;
+    const c = g.filter(x => certa(x.res, linha)).length;
+    if (g.length) h += `<p>${c} ${c === 1 ? "certa" : "certas"} em ${g.length} (${pct(c / g.length)}). A aplicação esperava ${pct(g.reduce((s, x) => s + P(x), 0) / g.length)}.</p>`;
+    h += `<div class="rolo"><table class="lista"><thead><tr><th scope="col">Jogo</th><th scope="col">Dia</th><th scope="col">Odd mín.</th><th scope="col">Resultado</th></tr></thead><tbody>${dias.slice(0, 60).flatMap(d => H[d].filter(x => x.r.includes(modo)).map(x => `<tr><th scope="row">${esc(x.h)} – ${esc(x.a)}</th><td>${nomeDia(d, 1)}</td><td>${num(minimo(P(x)))}</td><td>${res(x.res, linha)}</td></tr>`)).join("")}</tbody></table></div>`;
   }
   main.innerHTML = h;
 }
 function teste() {
-  if (!T || !T.todos) { main.innerHTML = '<p class="vazio">O teste histórico aparece depois da primeira atualização completa.</p>'; return; }
+  const X = T && T[linha];
+  if (!X) { main.innerHTML = '<p class="vazio">O teste histórico aparece depois da primeira atualização completa.</p>'; return; }
   const taxa = x => x ? pct(x.certos / x.n, 1) : "–", N = x => x ? x.n.toLocaleString("pt-PT") : "0";
   const tab = (cab, corpo) => `<div class="rolo"><table class="lista"><thead><tr>${cab.map(c => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${corpo.map(([a, ...b]) => `<tr><th scope="row">${esc(a)}</th>${b.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   const ret = x => x && x.nMercado ? `<span class="${x.retorno >= 0 ? "certo" : "falha"}">${sinal(x.retorno * 100).replace(/,(\d)\d$/, ",$1")}%</span>` : "–";
-  let h = "<h2>As regras em épocas passadas</h2>" + tab(["Regra", "Escolhas", "Certas", "Ganho"], [["Sem filtro", N(T.todos.total), taxa(T.todos.total), ret(T.todos.total)], ...Object.entries(MODOS).map(([k, t]) => [t, N(T[k].total), taxa(T[k].total), ret(T[k].total)])]);
-  h += "<p>Ganho é o resultado de apostar o mesmo valor em cada jogo, em percentagem do total apostado. É uma estimativa feita a partir das odds de mais de 2,5 golos. A 4.ª regra não entra no teste, porque depende da odd da sua casa.</p>" + escolha();
-  const r = T[modo].total;
+  let h = `<h2>Mais de ${LINHA[linha]} em épocas passadas</h2>` + tab(["Regra", "Escolhas", "Certas", "Ganho"], [["Sem filtro", N(X.todos.total), taxa(X.todos.total), ret(X.todos.total)], ...Object.entries(MODOS).map(([k, t]) => [t, N(X[k].total), taxa(X[k].total), ret(X[k].total)])]);
+  h += `<p>Ganho é o resultado de apostar o mesmo valor em cada jogo, em percentagem do total apostado. ${linha === "25" ? "Usa a média real das odds das casas." : "É uma estimativa feita a partir das odds de mais de 2,5 golos."} A 4.ª regra não entra no teste, porque depende das odds que escrever.</p>` + escolha();
+  const r = X[modo].total;
   if (!r) h += "<p>Esta regra não escolheu nenhum jogo nas épocas testadas.</p>";
   else {
     if (r.nMercado) {
       const v = r.certosMercado - r.mercado, e = 1.96 * Math.sqrt(r.certosMercado * (1 - r.certosMercado) / r.nMercado);
       h += `<p>Nos jogos escolhidos, as odds das casas previam ${pct(r.mercado, 1)} de acerto e houve ${pct(r.certosMercado, 1)}. ${v > e ? "A regra acertou mais do que elas previam." : v < -e ? "A regra acertou menos do que elas previam." : "A diferença cabe no acaso: a regra não mostra vantagem sobre as casas."}</p>`;
     }
-    const g = (c, nome) => Object.entries(T[modo][c]).map(([k, x]) => [nome(k), N(x), taxa(x), taxa(T.todos[c][k])]);
+    const g = (c, nome) => Object.entries(X[modo][c]).map(([k, x]) => [nome(k), N(x), taxa(x), taxa(X.todos[c][k])]);
     h += "<h2>Por época</h2>" + tab(["Época", "Escolhas", "Certas", "Sem filtro"], g("epocas", k => k));
     h += "<h2>Por liga</h2>" + tab(["Liga", "Escolhas", "Certas", "Sem filtro"], g("ligas", k => D.ligas[k] || k));
   }
   main.innerHTML = h;
 }
-const pintar = () => ({ jogos, registo, teste })[ecra]();
+function pintar() {
+  $("h1").textContent = document.title = "Mais de " + LINHA[linha];
+  $("#linha").textContent = "Mudar para " + LINHA[linha === "25" ? "15" : "25"];
+  ({ jogos, registo, teste })[ecra]();
+}
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.ecra) { ecra = b.dataset.ecra; document.querySelectorAll("nav button").forEach(x => x === b ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current")); if (D) pintar(); scrollTo(0, 0); }
+  else if (b.id === "linha") { linha = linha === "25" ? "15" : "25"; gravar("linha", linha); if (D) pintar(); }
   else if (b.dataset.dia) { dia = b.dataset.dia; jogos(); }
   else if (b.dataset.modo) { modo = b.dataset.modo; gravar("modo", modo); pintar(); $(`[data-modo=${modo}]`).focus({ preventScroll: true }); }
   else if ("repor" in b.dataset) { regra = { ...D.regra }; gravar("regra", null); jogos(); $(".regra").open = true; }
   else if (b.classList.contains("guardar")) {
     const art = b.closest(".jogo"), id = art.dataset.id;
-    if (apostas[id]) delete apostas[id]; else apostas[id] = { odd: lerOdd($("input", art).value) };
+    const k = chave(id);
+    if (apostas[k]) delete apostas[k]; else apostas[k] = lerCasas(art);
     const ok = gravar("apostas", apostas);
     const novo = document.createElement("div"); novo.innerHTML = talao(D.jogos.find(j => j.id === id));
     const n = novo.firstElementChild; art.replaceWith(n); vered(n);
@@ -159,6 +186,7 @@ document.addEventListener("input", e => {
   if (i.dataset.regra) $("#o-" + i.dataset.regra).textContent = fmt[i.dataset.regra](+i.value);
 });
 document.addEventListener("change", e => {
+  if (e.target.matches(".momento")) return vered(e.target.closest(".jogo"));
   const k = e.target.dataset.regra; if (!k) return;
   regra[k] = +e.target.value; gravar("regra", regra); jogos(); $(".regra").open = true; $(`[data-regra=${k}]`).focus();
 });
