@@ -33,9 +33,6 @@ p{margin:0 0 12px;max-width:68ch}
 .canhoto b{display:block;font-size:38px;line-height:1;font-weight:800}
 .canhoto label{font-size:15px}
 .canhoto select{display:block;width:100%;height:44px;margin-top:2px;padding:4px 8px;border:1.5px solid var(--impresso);background:#fff;font:inherit;color:inherit}
-.casas{display:grid;gap:6px}
-.casas label{display:grid;grid-template-columns:1fr 92px;align-items:center}
-.casas .melhor{outline:3px solid var(--caneta);outline-offset:-3px}
 .lista small{display:block;font-size:14px}
 .canhoto input{display:block;width:100%;height:44px;margin-top:2px;padding:4px 10px;border:1.5px solid var(--impresso);background:#fff;font-size:20px;font-weight:650;color:var(--caneta)}
 .vered{font-weight:650;min-height:1.4em}
@@ -54,6 +51,27 @@ table{border-collapse:collapse;width:100%}
 .so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .grelha td.nao{color:var(--erro);background:#fbeceb}
 .quase .jogo{border-color:var(--linha)}
+[hidden]{display:none!important}
+.jogador{border:0;padding:0;margin:0 0 18px;display:grid;grid-template-columns:1fr 104px;gap:8px 12px;min-width:0}
+.jogador legend{font-weight:750;font-size:20px;padding:0;margin-bottom:6px}
+.jogador legend span{color:var(--caneta);font-weight:600;font-size:17px;margin-left:6px}
+.jogador label{font-size:15px;min-width:0}
+.jogador input{display:block;width:100%;height:44px;margin-top:2px;padding:4px 10px;border:1.5px solid var(--impresso);background:#fff;font-size:19px;font-weight:600;color:var(--caneta)}
+.forma{grid-column:1/-1;display:flex;align-items:center;gap:6px}
+.forma span{margin-right:6px}
+.res{width:44px;height:44px;border:1.5px solid var(--impresso);background:#fff;font-weight:750;font-size:19px;cursor:pointer;padding:0}
+.res.v{color:#fff;background:var(--caneta);border-color:var(--caneta)}
+.res.d{color:var(--erro);border-color:var(--erro);background:#fbeceb}
+.canhoto .sug{font-size:27px;line-height:1.1;overflow-wrap:anywhere}
+#det{font-size:16px}
+#regT{display:grid;gap:8px}#regT .guardar{padding:6px 10px}
+.apt{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;padding:10px 12px;border-bottom:1px solid var(--linha)}
+.apt:last-child{border-bottom:0}.apt small{display:block;font-size:14px}
+.acoes{display:flex;gap:6px}
+.acoes button{min-height:44px;padding:4px 12px;border:1.5px solid var(--linha);background:none;cursor:pointer;font-weight:600}
+.acoes [data-rest=V][aria-pressed=true]{background:var(--caneta);border-color:var(--caneta);color:#fff}
+.acoes [data-rest=D][aria-pressed=true]{background:var(--erro);border-color:var(--erro);color:#fff}
+a{color:var(--caneta)}
 details{margin:18px 0}
 summary{cursor:pointer;font-weight:650;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:4px}
 .regra label{display:grid;grid-template-columns:1fr 64px;gap:0 12px;margin-bottom:14px;max-width:460px}
@@ -69,11 +87,11 @@ summary{cursor:pointer;font-weight:650;min-height:44px;display:flex;align-items:
 .certo{color:var(--caneta);font-weight:700}.falha{color:var(--erro);font-weight:700}
 footer{padding-block:14px 32px;border-top:1.5px solid var(--linha);font-size:15px}
 @media(max-width:640px){
-  header{padding-top:12px;gap:2px}h1{font-size:30px}.titulo{width:100%;justify-content:space-between;padding-bottom:4px}nav{width:100%}nav button{flex:1}
+  header{padding-top:12px;gap:2px}h1{font-size:30px}.titulo{width:100%;justify-content:space-between;padding-bottom:4px}nav{width:100%}nav button{flex:1;padding-inline:6px}
   .jogo{grid-template-columns:1fr}
   .corpo{padding:12px}.modos{width:100%}.modos button{flex:1;padding:7px 6px}
   .canhoto{border-left:0;border-top:2px dashed var(--linha);display:grid;grid-template-columns:1fr 1fr;padding:12px;align-items:end}
-  .vered,.guardar,.casas{grid-column:1/-1}.casas{grid-template-columns:repeat(3,1fr)}.casas label{display:block}.vered:empty{display:none}
+  .vered,.jogo[data-id] .guardar{grid-column:1/-1}.jogo:not([data-id]) .canhoto{grid-template-columns:1fr}.canhoto .momento{font-size:16px}.vered:empty{display:none}
   .grelha td svg{width:13px;height:13px;margin-right:4px}
   .lista{font-size:16px}.lista th,.lista td{padding:8px 6px}.lista th:first-child,.lista td:first-child{min-width:0;padding-left:10px}.lista thead th{white-space:normal}
 }

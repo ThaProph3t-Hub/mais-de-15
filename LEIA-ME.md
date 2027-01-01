@@ -24,7 +24,7 @@ Cada equipa precisa de pelo menos 8 jogos na época atual. No topo do ecrã esco
 1. Cada equipa marca, em média, pelo menos 1 golo por jogo.
 2. Pelo menos 80% dos jogos entre as duas (até 10, no mínimo 4) tiveram 2 ou mais golos.
 3. Forma recente: pelo menos 4 dos últimos 5 jogos de cada equipa tiveram 2 ou mais golos.
-4. A odd tem de dar vantagem: a probabilidade estimada é maior do que 1 a dividir pela odd. Exemplo: 1,15 exige 87% de acerto. Esta verifica-se quando escreve as odds da Betano, da Placard e da Lebull; conta a melhor.
+4. A odd tem de dar vantagem: a probabilidade estimada é maior do que 1 a dividir pela odd. Exemplo: 1,15 exige 87% de acerto. Esta verifica-se quando escreve a odd da sua casa.
 
 **Regra anterior**
 - A liga e as duas equipas têm 2 ou mais golos em pelo menos 75% dos jogos.
@@ -36,6 +36,10 @@ Cada equipa precisa de pelo menos 8 jogos na época atual. No topo do ecrã esco
 A **odd mínima** é 1 a dividir pela probabilidade estimada. Abaixo dela, a aposta perde dinheiro a longo prazo.
 
 Em **Momento da aposta**, pode ver a odd mínima para um jogo que continue 0–0 aos 10, 15 ou 20 minutos. Depende só do tempo sem golos; não segue as odds das casas.
+
+## Ténis
+
+Escreve-se à mão o que se vê no Flashscore: nomes, as duas odds de uma casa e os últimos 5 resultados de cada jogador. A aplicação sugere o favorito se ele tiver pelo menos mais 2 vitórias, o underdog se for ele a ter mais 2, e não apostar nos outros casos. Em 37.991 jogos, a regra perdeu 5% no favorito e 11% no underdog, com margem de 7,5%. O resultado de cada aposta também se marca à mão.
 
 ## Atualização
 
