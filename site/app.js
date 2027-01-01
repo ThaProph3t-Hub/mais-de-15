@@ -151,63 +151,75 @@ function teste() {
   }
   main.innerHTML = h;
 }
-/* Ténis: o Nuno escreve os dados que vê; a regra escolhe favorito ou underdog pela forma recente.
-   Números medidos em 37.991 jogos ATP e WTA (2010 a 2021), com margem da casa de 7,5%. */
-const VAZIO = () => ({ n: ["", ""], o: ["", ""], f: [["", "", "", "", ""], ["", "", "", "", ""]] });
-let tn = ler("tenisRascunho", null) || VAZIO(), tenisAp = ler("tenis", []);
-const HIST = { fav: "75% certas e perda média de 5%", und: "38% certas e perda média de 11%" };
+/* Ténis: compara os dois jogadores por trás (força geral e no piso, pontos ganhos no serviço e na resposta,
+   últimos resultados, confronto direto, ranking e idade) e dá uma tip. Medido em 18.534 jogos com odds reais. */
+const VAZIO = () => ({ n: ["", ""], piso: "H", b5: false, o: "" });
+let tn = ler("tenisTip", null) || VAZIO(), tenisAp = ler("tenis", []), TJ = null, tjFalhou = false;
+const simples = n => n.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const acha = n => TJ ? TJ.mapa.get(simples(n)) : undefined;
+function probTenis(a, b, piso, b5) {
+  const A = TJ.jogadores[a], B = TJ.jogadores[b], c = { H: 3, C: 4, G: 5 }[piso], cinco = b5 && A[1] === "A" ? 1 : 0;
+  const d = TJ.h2h[a + "-" + b], inv = TJ.h2h[b + "-" + a], [va, vb] = d ? d.split("-").map(Number) : inv ? inv.split("-").map(Number).reverse() : [0, 0];
+  const e = (A[2] - B[2]) / 100, r = Math.log(B[9] / A[9]);
+  const v = [e, (A[c] - B[c]) / 100, r, A[6] - B[6], (A[7] - B[7]) * 10, (A[8] - B[8]) * 10, (va - vb) / (va + vb + 3), A[10] && B[10] ? (A[10] - B[10]) / 10 : 0, e * cinco, r * cinco];
+  const w = TJ.pesos[A[1] === "A" ? "ATP" : "WTA"];
+  return 1 / (1 + Math.exp(-v.reduce((s, x, i) => s + x * w[i], 0)));
+}
 function analisarTenis() {
-  const o = tn.o.map(lerOdd), v = tn.f.map(f => f.filter(x => x === "V").length), cheio = tn.f.every(f => f.every(Boolean));
-  if (!o[0] || !o[1]) return { falta: "Escreva as duas odds." };
-  const inv = 1 / o[0] + 1 / o[1];
-  if (inv < 1 || inv > 1.3) return { falta: "Confirme as odds: estas duas não podem ser do mesmo jogo e da mesma casa." };
-  if (o[0] === o[1]) return { falta: "As odds são iguais: não há favorito nem underdog." };
-  const fav = o[0] < o[1] ? 0 : 1, l = Math.log(o[1 - fav] / o[fav]), pf = 1 / (1 + Math.exp(-1.12 * l));
-  const p = fav ? [1 - pf, pf] : [pf, 1 - pf], dif = v[fav] - v[1 - fav];
-  return { o, v, fav, p, margem: inv - 1, cheio, esc: !cheio ? null : dif >= 2 ? "fav" : dif <= -2 ? "und" : "nao" };
+  if (!TJ) return { falta: tjFalhou ? "Ainda não há dados de ténis. Espere que a atualização termine no GitHub e volte a abrir." : "A carregar os jogadores." };
+  const j = tn.n.map(acha);
+  for (const i of [0, 1]) if (j[i] === undefined) return { falta: tn.n[i].trim() ? `"${tn.n[i].trim()}" não está na lista. Escreva o apelido e escolha o nome completo.` : "Escolha os dois jogadores." };
+  if (j[0] === j[1]) return { falta: "Escolha dois jogadores diferentes." };
+  if (TJ.jogadores[j[0]][1] !== TJ.jogadores[j[1]][1]) return { falta: "Escolha dois homens ou duas mulheres." };
+  const p = probTenis(j[0], j[1], tn.piso, tn.b5), i = p >= .5 ? 0 : 1;
+  return { pick: TJ.jogadores[j[i]][0], outro: TJ.jogadores[j[1 - i]][0], p: i ? 1 - p : p };
 }
-const nomeT = i => tn.n[i].trim() || "Jogador " + (i + 1);
 function verTenis() {
-  const a = analisarTenis(), s = $("#sug"), d = $("#det"), b = $("#regT");
-  d.className = ""; b.innerHTML = "";
-  [0, 1].forEach(i => { $("#papel" + i).textContent = a.falta ? "" : i === a.fav ? "Favorito" : "Underdog"; });
-  if (a.falta) { s.textContent = "–"; d.textContent = a.falta; return; }
-  const i = a.esc === "fav" ? a.fav : 1 - a.fav, g = k => a.p[k] * a.o[k] - 1, pc = x => sinal(x * 100).replace(/\d$/, "") + "%";
-  const contas = `Margem da casa: ${pct(a.margem, 1)}. Ganho esperado: ${[0, 1].map(k => `${esc(nomeT(k))} ${pc(g(k))}`).join(", ")}.`;
-  if (!a.cheio) { s.textContent = "–"; d.innerHTML = "Marque os últimos 5 resultados de cada jogador.<br>" + contas; }
-  else if (a.esc === "nao") { s.textContent = "Não apostar"; d.innerHTML = `A forma é parecida (${a.v[0]} e ${a.v[1]} vitórias).<br>` + contas; }
-  else { s.textContent = nomeT(i); d.innerHTML = `${a.esc === "fav" ? "Favorito" : "Underdog"}, com ${a.v[i]} vitórias contra ${a.v[1 - i]}. No passado, esta escolha teve ${HIST[a.esc]}.<br>${contas}`; }
-  b.innerHTML = [0, 1].map(k => `<button class="guardar${a.esc === "fav" || a.esc === "und" ? (k === i ? "" : " sai") : " sai"}" data-regt="${k}">Registar ${esc(nomeT(k))}</button>`).join("");
+  const a = analisarTenis(), d = $("#det"), v = $("#valeT"), b = $("#regT"), o = lerOdd(tn.o);
+  $("#sug").textContent = a.falta ? "–" : a.pick; $("#oddT").hidden = !!a.falta; b.hidden = true; v.className = "vered"; v.textContent = "";
+  if (a.falta) { d.textContent = a.falta; return; }
+  d.textContent = `${pct(a.p)} de probabilidade de ganhar${a.p < .55 ? ". Jogo muito equilibrado." : "."}`;
+  $("#oddT span").textContent = "Odd para " + a.pick;
+  if (!o) return;
+  const m = minimo(a.p), bom = o >= m; b.hidden = false;
+  v.classList.add(bom ? "bom" : "mau");
+  v.innerHTML = bom ? `Vale a pena, pela nossa conta: a partir de ${num(m)}.<small>Cuidado: no teste, apostar sempre nestes casos perdeu 6%. A casa costuma saber algo mais.</small>` : `Não vale a pena. Só a partir de ${num(m)}.`;
 }
+const opcoesT = () => TJ ? TJ.jogadores.map(j => `<option value="${esc(j[0])}">`).join("") : "";
 function tenis() {
-  const jog = i => `<fieldset class="jogador"><legend>Jogador ${i + 1} <span id="papel${i}"></span></legend>
-  <label>Nome<input data-t="n" data-i="${i}" autocomplete="off" value="${esc(tn.n[i])}"></label>
-  <label>Odd<input data-t="o" data-i="${i}" inputmode="decimal" autocomplete="off" value="${esc(tn.o[i])}"></label>
-  <div class="forma"><span>Últimos 5</span>${tn.f[i].map((x, k) => bola(i, k, x)).join("")}</div></fieldset>`;
+  const jog = i => `<label class="nomeT">Jogador ${i + 1}<input data-t="n" data-i="${i}" list="jogs" autocomplete="off" value="${esc(tn.n[i])}"></label>`;
   const f = tenisAp.filter(a => a.res), c = f.filter(a => a.res === "V"), s = c.reduce((t, a) => t + a.odd, 0) - f.length;
-  let h = `<p>Abra o jogo no <a href="https://www.flashscore.pt/tenis/" target="_blank" rel="noopener">Flashscore</a>, copie as odds de uma casa e, no separador H2H, veja os últimos 5 resultados de cada um. Toque nas casas: V é vitória, D é derrota.</p>
-  <article class="jogo"><div class="corpo">${jog(0)}${jog(1)}<button class="simples" id="limparT">Limpar</button></div>
-  <div class="canhoto"><div>Sugestão<b id="sug" class="sug"></b></div><div id="det" role="status"></div><div id="regT"></div></div></article>
-  <details><summary>Como escolhe</summary><p>Aposta no favorito se ele tiver pelo menos mais 2 vitórias do que o outro nos últimos 5 jogos. Aposta no underdog se for ele a ter mais 2. Com menos diferença, não aposta.</p>
-  <p>Testada em 37.991 jogos, esta regra perde dinheiro: 5% do apostado no favorito e 11% no underdog, com uma margem da casa de 7,5%. A forma recente já está incluída na odd. Use-a para prever, não para ganhar.</p></details>
+  let h = `<datalist id="jogs">${opcoesT()}</datalist>
+  <article class="jogo"><div class="corpo">${jog(0)}${jog(1)}
+  <div class="opcoes"><label>Piso<select id="piso">${[["H", "Duro"], ["C", "Terra batida"], ["G", "Relva"]].map(([v, t]) => `<option value="${v}" ${tn.piso === v ? "selected" : ""}>${t}</option>`).join("")}</select></label><label class="marca"><input type="checkbox" id="b5" ${tn.b5 ? "checked" : ""}> Homens à melhor de 5 sets</label></div>
+  <button class="simples" id="limparT">Limpar</button></div>
+  <div class="canhoto"><div role="status">Tip<b id="sug" class="sug"></b><span id="det"></span></div>
+  <label id="oddT" hidden><span></span><input data-t="o" inputmode="decimal" autocomplete="off" value="${esc(tn.o)}"></label>
+  <div id="valeT" class="vered" role="status"></div><button class="guardar" id="regT" hidden>Registar aposta</button></div></article>
+  <details><summary>Como decide e quanto acerta</summary><p>Compara a força dos dois, geral e no piso, os pontos que ganham no serviço e na resposta, os últimos resultados, o confronto direto, o ranking e a idade. Não sabe de lesões nem de cansaço.</p>
+  <p>Em 18.534 jogos com odds reais (2016 a 2021), a tip acertou em 66,5%; o favorito das casas ganhou em 67,7%. Seguir todas as tips perdeu 6% do apostado, por causa da margem da casa.</p>
+  <p>${TJ ? `Dados atualizados a ${new Date(TJ.feito + "T12:00").toLocaleDateString("pt-PT")}. ` : ""}Resultados: TennisMyLife e Jeff Sackmann, Tennis Abstract (CC BY-NC-SA 4.0). Uso pessoal, não comercial.</p></details>
   <h2>As suas apostas de ténis</h2>`;
   if (!tenisAp.length) h += "<p>Ainda não registou nenhuma. Depois do jogo, marque aqui se ganhou ou perdeu.</p>";
   else {
     if (f.length) h += `<p>${c.length} ${c.length === 1 ? "certa" : "certas"} em ${f.length}. Saldo de <b>${sinal(s)}</b> ${Math.abs(s) === 1 ? "unidade" : "unidades"}, apostando 1 unidade em cada jogo.</p>`;
-    h += `<div class="rolo">${tenisAp.map((a, i) => `<div class="apt"><div><b>${esc(a.pick)}</b> a ${num(a.odd)}, contra ${esc(a.outro)}<small>${nomeDia(a.d, 1)}, ${a.tipo === "fav" ? "favorito" : "underdog"}${a.seguiu ? ", sugerido" : ""}</small></div><div class="acoes"><button data-rest="V" data-i="${i}" aria-pressed="${a.res === "V"}">Ganhou</button><button data-rest="D" data-i="${i}" aria-pressed="${a.res === "D"}">Perdeu</button><button data-rest="X" data-i="${i}">Retirar</button></div></div>`).join("")}</div>`;
+    h += `<div class="rolo">${tenisAp.map((a, i) => `<div class="apt"><div><b>${esc(a.pick)}</b> a ${num(a.odd)}, contra ${esc(a.outro)}<small>${nomeDia(a.d, 1)}${a.p ? `, ${pct(a.p)}, ${a.odd >= minimo(a.p) ? "valia a pena" : "não valia a pena"}` : ""}</small></div><div class="acoes"><button data-rest="V" data-i="${i}" aria-pressed="${a.res === "V"}">Ganhou</button><button data-rest="D" data-i="${i}" aria-pressed="${a.res === "D"}">Perdeu</button><button data-rest="X" data-i="${i}">Retirar</button></div></div>`).join("")}</div>`;
   }
   main.innerHTML = h; verTenis();
+  if (!TJ) obter("tenis.json").then(x => {
+    if (x && x.h2h) { TJ = x; TJ.mapa = new Map(x.jogadores.map((j, i) => [simples(j[0]), i])); } else tjFalhou = true;
+    if (ecra === "tenis") { $("#jogs").innerHTML = opcoesT(); verTenis(); }
+  });
 }
-const bola = (i, k, x) => `<button class="res ${x === "V" ? "v" : x === "D" ? "d" : ""}" data-bola="${i}${k}" aria-label="Jogo ${k + 1}: ${x === "V" ? "vitória" : x === "D" ? "derrota" : "por marcar"}">${x || "&nbsp;"}</button>`;
+function escreverTenis(i) {
+  if (i.dataset.t === "n") { tn.n[i.dataset.i] = i.value; tn.o = ""; $("#oddT input").value = ""; } else tn.o = i.value;
+  gravar("tenisTip", tn); verTenis();
+}
 function cliqueTenis(b) {
-  if (b.dataset.bola) {
-    const [i, k] = b.dataset.bola, x = tn.f[i][k];
-    tn.f[i][k] = x === "" ? "V" : x === "V" ? "D" : "";
-    b.outerHTML = bola(+i, +k, tn.f[i][k]); $(`[data-bola="${i}${k}"]`).focus(); verTenis();
-  } else if (b.id === "limparT") { tn = VAZIO(); tenis(); $("[data-t=n]").focus(); }
-  else if (b.dataset.regt) {
-    const k = +b.dataset.regt, a = analisarTenis(), tipo = k === a.fav ? "fav" : "und";
-    tenisAp.unshift({ d: HOJE, pick: nomeT(k), outro: nomeT(1 - k), odd: a.o[k], tipo, seguiu: a.esc === tipo, res: null });
+  if (b.id === "limparT") { tn = VAZIO(); tenis(); $("[data-t=n]").focus(); }
+  else if (b.id === "regT") {
+    const a = analisarTenis();
+    tenisAp.unshift({ d: HOJE, pick: a.pick, outro: a.outro, odd: lerOdd(tn.o), p: a.p, res: null });
     tn = VAZIO(); const ok = gravar("tenis", tenisAp); tenis();
     if (!ok) $("#det").textContent = "Este navegador não deixa guardar o registo.";
     $(".apt").scrollIntoView({ block: "center" });
@@ -216,7 +228,7 @@ function cliqueTenis(b) {
     if (x === "X") tenisAp.splice(b.dataset.i, 1); else a.res = a.res === x ? null : x;
     gravar("tenis", tenisAp); const y = scrollY; tenis(); scrollTo(0, y);
   } else return false;
-  gravar("tenisRascunho", tn); return true;
+  gravar("tenisTip", tn); return true;
 }
 function pintar() {
   $("#linha").hidden = ecra === "tenis";
@@ -247,11 +259,12 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("input", e => {
   const i = e.target;
-  if (i.dataset.t) { tn[i.dataset.t][i.dataset.i] = i.value; gravar("tenisRascunho", tn); return verTenis(); }
+  if (i.dataset.t) return escreverTenis(i);
   if (i.closest(".canhoto")) vered(i.closest(".jogo"));
   if (i.dataset.regra) $("#o-" + i.dataset.regra).textContent = fmt[i.dataset.regra](+i.value);
 });
 document.addEventListener("change", e => {
+  if (e.target.id === "piso" || e.target.id === "b5") { tn.piso = $("#piso").value; tn.b5 = $("#b5").checked; gravar("tenisTip", tn); return verTenis(); }
   if (e.target.matches(".momento")) return vered(e.target.closest(".jogo"));
   const k = e.target.dataset.regra; if (!k) return;
   regra[k] = +e.target.value; gravar("regra", regra); jogos(); $(".regra").open = true; $(`[data-regra=${k}]`).focus();

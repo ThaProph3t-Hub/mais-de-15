@@ -15,10 +15,10 @@ EPOCAS_TESTE, POR_DIA = 10, 5
 VERSAO = 2  # muda quando o teste histórico tem de ser refeito
 
 
-def buscar(caminho, tentativas=3):
+def buscar(caminho, tentativas=3, base=BASE):
     for n in range(tentativas):
         try:
-            pedido = urllib.request.Request(f"{BASE}/{caminho}", headers={"User-Agent": "over15-app-pessoal/1.0"})
+            pedido = urllib.request.Request(f"{base}/{caminho}", headers={"User-Agent": "over15-app-pessoal/1.0"})
             with urllib.request.urlopen(pedido, timeout=30) as r:
                 bruto = r.read()
             try:
@@ -29,7 +29,7 @@ def buscar(caminho, tentativas=3):
             falha = erro
             if getattr(erro, "code", None) == 404:
                 break
-            if not BASE.startswith("file:"):
+            if not base.startswith("file:"):
                 time.sleep(2 * (n + 1))
     print(f"  sem {caminho}: {falha}", file=sys.stderr)
     return None
@@ -158,5 +158,28 @@ def main():
     print(f"{len(jogos)} jogos analisados;", ", ".join(f"{n}: {sum(n in j['r'] for j in jogos)}" for n in NOMES))
 
 
+def main_tenis():
+    """Uma vez por dia. Se falhar, a aplicação continua com os dados de ténis anteriores."""
+    import tenis
+    fonte = os.environ.get("BASE_TENIS", "https://stats.tennismylife.org/data").rstrip("/")
+    feito = ler("tenis.json", {})
+    if feito.get("feito") == HOJE.isoformat() and feito.get("versao") == 1:
+        return
+
+    def csv_tenis(caminho):
+        txt = buscar(caminho, base=fonte)
+        if not fonte.startswith("file:"):
+            time.sleep(1)
+        return txt
+    base = json.loads((Path(__file__).parent / "tenis_base.json").read_text("utf-8"))
+    dados = tenis.atualizar(csv_tenis, base, HOJE)
+    gravar("tenis.json", {"versao": 1, **dados})
+    print(f"Ténis: {len(dados['jogadores'])} jogadores, último torneio começado a {dados['ultimoTorneio']}")
+
+
 if __name__ == "__main__":
     main()
+    try:
+        main_tenis()
+    except Exception as erro:
+        print(f"::warning::Ténis não atualizado: {erro}")

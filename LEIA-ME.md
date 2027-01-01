@@ -39,7 +39,9 @@ Em **Momento da aposta**, pode ver a odd mínima para um jogo que continue 0–0
 
 ## Ténis
 
-Escreve-se à mão o que se vê no Flashscore: nomes, as duas odds de uma casa e os últimos 5 resultados de cada jogador. A aplicação sugere o favorito se ele tiver pelo menos mais 2 vitórias, o underdog se for ele a ter mais 2, e não apostar nos outros casos. Em 37.991 jogos, a regra perdeu 5% no favorito e 11% no underdog, com margem de 7,5%. O resultado de cada aposta também se marca à mão.
+Escolhem-se dois jogadores e o piso. A aplicação compara por trás a força de cada um, os pontos ganhos no serviço e na resposta, os últimos resultados, o confronto direto, o ranking e a idade, e diz quem tem mais probabilidade de ganhar. Com a odd, diz se vale a pena. Os dados atualizam-se uma vez por dia.
+
+Resultados recentes: stats.tennismylife.org, só para uso pessoal, educativo e não comercial; os ficheiros originais não são republicados. Resultados até 2024: Jeff Sackmann, Tennis Abstract, CC BY-NC-SA 4.0. Não ponha publicidade nem cobre por esta aplicação sem autorização deles.
 
 ## Atualização
 
