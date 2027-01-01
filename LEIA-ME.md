@@ -39,7 +39,9 @@ Em **Momento da aposta**, pode ver a odd mínima para um jogo que continue 0–0
 
 ## Ténis
 
-Escolhem-se dois jogadores e o piso. A aplicação compara por trás a força de cada um, os pontos ganhos no serviço e na resposta, os últimos resultados, o confronto direto, o ranking e a idade, e diz quem tem mais probabilidade de ganhar. Com a odd, diz se vale a pena. Os dados atualizam-se uma vez por dia.
+Mostra os jogos ATP e WTA do dia com a probabilidade de cada jogador ganhar e a odd mínima. Com a odd da sua casa, diz se vale a pena. Por trás, compara força, piso, serviço e resposta, últimos resultados, confronto direto, ranking e idade.
+
+Os jogos do dia vêm da Live Tennis API (plano gratuito). A chave fica guardada no GitHub, em Settings > Secrets and variables > Actions, com o nome `TENIS_KEY`. Nunca a escreva num ficheiro.
 
 Resultados recentes: stats.tennismylife.org, só para uso pessoal, educativo e não comercial; os ficheiros originais não são republicados. Resultados até 2024: Jeff Sackmann, Tennis Abstract, CC BY-NC-SA 4.0. Não ponha publicidade nem cobre por esta aplicação sem autorização deles.
 

@@ -117,7 +117,8 @@ def ordenar(js):
 
 def atualizar(buscar, base, hoje):
     """buscar(caminho) devolve o texto de um CSV ou None. Junta à base os resultados desde 2025."""
-    saida, h2h, falhas = [], {}, []
+    saida, h2h, falhas, recentes = [], {}, [], {}
+    perto = (hoje - timedelta(days=25)).isoformat()
     desde = (hoje - timedelta(days=540)).isoformat()
     ultimo = ""
     for t, c, ficheiros, curso in (("atp", "A", ("{}.csv", "{}_challenger.csv"), "ongoing_tourneys.csv"),
@@ -134,6 +135,8 @@ def atualizar(buscar, base, hoje):
         est = Estado(base[t])
         for j in ordenar(j for j in js if j["d"] > base["ate"] and j["d"] <= hoje.isoformat()):
             est.juntar(j)
+            if j["d"] >= perto:
+                recentes[chave(j["w"]), chave(j["l"])] = j["d"]
         ativos = sorted((k for k, p in est.p.items() if p["u"] >= desde and p["j"] >= 10), key=lambda k: est.p[k]["rk"] or 9999)
         pos = {k: len(saida) + i for i, k in enumerate(ativos)}
         for k in ativos:
@@ -145,4 +148,106 @@ def atualizar(buscar, base, hoje):
             a, b = k.split("|")
             if a in pos and b in pos:
                 h2h[f"{pos[a]}-{pos[b]}"] = f"{va}-{vb}"
-    return {"feito": hoje.isoformat(), "ultimoTorneio": ultimo, "falhas": falhas, "pesos": base["pesos"], "jogadores": saida, "h2h": h2h}
+    return {"feito": hoje.isoformat(), "ultimoTorneio": ultimo, "falhas": falhas, "pesos": base["pesos"], "jogadores": saida, "h2h": h2h}, recentes
+
+
+# ---- Jogos do dia ----
+
+def prob(dados, i, j, piso, b5):
+    """Probabilidade de o jogador i ganhar a j. A aplicação faz a mesma conta em app.js (probTenis)."""
+    A, B = dados["jogadores"][i], dados["jogadores"][j]
+    c, cinco = {"H": 3, "C": 4, "G": 5}[piso], int(b5 and A[1] == "A")
+    va, vb = 0, 0
+    if f"{i}-{j}" in dados["h2h"]:
+        va, vb = map(int, dados["h2h"][f"{i}-{j}"].split("-"))
+    elif f"{j}-{i}" in dados["h2h"]:
+        vb, va = map(int, dados["h2h"][f"{j}-{i}"].split("-"))
+    e, r = (A[2] - B[2]) / 100, math.log(B[9] / A[9])
+    v = [e, (A[c] - B[c]) / 100, r, A[6] - B[6], (A[7] - B[7]) * 10, (A[8] - B[8]) * 10, (va - vb) / (va + vb + 3),
+         (A[10] - B[10]) / 10 if A[10] and B[10] else 0.0, e * cinco, r * cinco]
+    return 1 / (1 + math.exp(-sum(x * w for x, w in zip(v, dados["pesos"]["ATP" if A[1] == "A" else "WTA"]))))
+
+
+class Nomes:
+    """Encontra um jogador mesmo que o nome venha abreviado ou com a ordem trocada."""
+
+    def __init__(self, jogadores):
+        self.certo, self.solto = {}, {}
+        for i, j in enumerate(jogadores):
+            k = chave(j[0])
+            p = k.split()
+            self.certo[j[1], k] = i
+            self.solto.setdefault((j[1], "".join(sorted(p))), set()).add(i)
+            for n in range(1, len(p)):
+                self.solto.setdefault((j[1], "".join(p[n:]) + "," + p[0][0]), set()).add(i)
+
+    def achar(self, circuito, nome):
+        k = chave(nome)
+        p = k.split()
+        if (circuito, k) in self.certo:
+            return self.certo[circuito, k]
+        if len(p) < 2:
+            return None
+        t = ["".join(sorted(p))]
+        if len(p[0]) == 1:
+            t.append("".join(p[1:]) + "," + p[0])
+        elif len(p[-1]) == 1:
+            t.append("".join(p[:-1]) + "," + p[-1])
+        else:
+            t += ["".join(p[n:]) + "," + p[0][0] for n in range(1, len(p))]
+        for x in t:
+            s = self.solto.get((circuito, x), set())
+            if len(s) == 1:
+                return next(iter(s))
+        return None
+
+
+SLAMS = re.compile(r"australian open|roland garros|french open|wimbledon|us open", re.I)
+
+
+def jogos_do_dia(fixtures, dados, agora, fuso):
+    """fixtures: lista da Live Tennis API. Devolve os jogos com probabilidade e quantos ficaram de fora."""
+    from datetime import datetime
+    nomes, saida, fora, vistos = Nomes(dados["jogadores"]), [], 0, set()
+    limite = (agora.date() + timedelta(days=3)).isoformat()
+    for f in fixtures:
+        a, b = f.get("player1_name") or "", f.get("player2_name") or ""
+        if f.get("status") not in ("scheduled", "live", None) or not a or not b or "/" in a + b or f["id"] in vistos:
+            continue
+        vistos.add(f["id"])
+        dia, hora = f.get("event_date"), ""
+        if f.get("start_time"):
+            t = datetime.fromisoformat(f["start_time"].replace("Z", "+00:00"))
+            t = t.astimezone(fuso) if t.tzinfo else t
+            dia, hora = t.date().isoformat(), t.strftime("%H:%M")
+        if not dia or not agora.date().isoformat() <= dia <= limite:
+            continue
+        for c in (["A"] if f.get("gender") == "men" else ["W"] if f.get("gender") == "women" else ["A", "W"]):
+            i, j = nomes.achar(c, a), nomes.achar(c, b)
+            if i is not None and j is not None and i != j:
+                break
+        else:
+            fora += 1
+            continue
+        s = (f.get("surface") or "").lower()
+        piso = "C" if "clay" in s else "G" if "grass" in s else "H"
+        torneio = f.get("tournament") or ""
+        p = prob(dados, i, j, piso, c == "A" and bool(SLAMS.search(torneio)) and not f.get("is_qualifying"))
+        if p < 0.5:
+            i, j, p = j, i, 1 - p
+        saida.append({"id": str(f["id"]), "d": dia, "t": hora, "torneio": torneio, "piso": piso if s else "", "c": c,
+                      "ch": "challenger" in (f.get("tour") or "").lower() or f.get("_tour") == "challenger",
+                      "pick": dados["jogadores"][i][0], "outro": dados["jogadores"][j][0], "p": round(p, 4)})
+    return sorted(saida, key=lambda x: (x["d"], -x["p"])), fora
+
+
+def resolver(hist, recentes, hoje):
+    """Preenche quem ganhou nas tips passadas. recentes: {(vencedor, vencido): data de início do torneio}."""
+    for x in hist.values():
+        if x["res"] is None and x["d"] <= hoje.isoformat():
+            a, b, d = chave(x["pick"]), chave(x["outro"]), date.fromisoformat(x["d"])
+            for par, r in (((a, b), "V"), ((b, a), "D")):
+                if par in recentes and 0 <= (d - date.fromisoformat(recentes[par])).days <= 15:
+                    x["res"] = r
+            if x["res"] is None and (hoje - d).days > 10:
+                x["res"] = "X"

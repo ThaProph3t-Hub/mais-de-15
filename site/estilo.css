@@ -59,7 +59,10 @@ table{border-collapse:collapse;width:100%}
 .marca{display:flex;align-items:center;gap:8px;min-height:44px;font-size:16px}.marca input{width:22px;height:22px;accent-color:var(--caneta)}
 .canhoto .sug{font-size:27px;line-height:1.1;overflow-wrap:anywhere}
 #det{font-size:16px}
-#valeT small{display:block;margin-top:4px;font-weight:400;color:var(--tinta)}
+.duelo{display:flex;min-height:38px;border:1.5px solid var(--impresso)}
+.duelo div{display:flex;align-items:center;padding:4px 10px;min-width:58px;flex-basis:0}
+.duelo div:first-child{background:var(--impresso);color:#fff}.duelo div:last-child{justify-content:flex-end}
+.vered small{display:block;margin-top:4px;font-weight:400;color:var(--tinta)}
 .apt{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;padding:10px 12px;border-bottom:1px solid var(--linha)}
 .apt:last-child{border-bottom:0}.apt small{display:block;font-size:14px}
 .acoes{display:flex;gap:6px}
@@ -86,7 +89,7 @@ footer{padding-block:14px 32px;border-top:1.5px solid var(--linha);font-size:15p
   .jogo{grid-template-columns:1fr}
   .corpo{padding:12px}.modos{width:100%}.modos button{flex:1;padding:7px 6px}
   .canhoto{border-left:0;border-top:2px dashed var(--linha);display:grid;grid-template-columns:1fr 1fr;padding:12px;align-items:end}
-  .vered,.jogo[data-id] .guardar{grid-column:1/-1}.jogo:not([data-id]) .canhoto{grid-template-columns:1fr}.canhoto .momento{font-size:16px}.vered:empty{display:none}
+  .vered,.jogo .guardar{grid-column:1/-1}.jogo:not([data-id]) .canhoto{grid-template-columns:1fr}.canhoto .momento{font-size:16px}.vered:empty{display:none}
   .grelha td svg{width:13px;height:13px;margin-right:4px}
   .lista{font-size:16px}.lista th,.lista td{padding:8px 6px}.lista th:first-child,.lista td:first-child{min-width:0;padding-left:10px}.lista thead th{white-space:normal}
 }

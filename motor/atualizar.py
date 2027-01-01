@@ -158,23 +158,61 @@ def main():
     print(f"{len(jogos)} jogos analisados;", ", ".join(f"{n}: {sum(n in j['r'] for j in jogos)}" for n in NOMES))
 
 
+def fixtures_tenis(chave_api):
+    """Jogos de singulares de hoje em diante, na Live Tennis API (plano gratuito: 100 pedidos por dia)."""
+    api = os.environ.get("BASE_JOGOS", "https://api.livetennisapi.com/api/public/v1/fixtures")
+    todos = []
+    for tour in ("atp", "wta", "challenger"):
+        for pagina in range(4):
+            url = f"{api}?tour={tour}&draw=singles&limit=100&offset={pagina * 100}"
+            pedido = urllib.request.Request(url, headers={"Authorization": f"Bearer {chave_api}", "User-Agent": "over15-app-pessoal/1.0"})
+            with urllib.request.urlopen(pedido, timeout=30) as r:
+                linhas = json.loads(r.read())["data"]
+            todos += [{**x, "_tour": tour} for x in linhas]
+            time.sleep(2.2)
+            if len(linhas) < 100:
+                break
+    return todos
+
+
 def main_tenis():
-    """Uma vez por dia. Se falhar, a aplicação continua com os dados de ténis anteriores."""
+    """Se uma parte falhar, a aplicação continua com os dados anteriores."""
     import tenis
     fonte = os.environ.get("BASE_TENIS", "https://stats.tennismylife.org/data").rstrip("/")
-    feito = ler("tenis.json", {})
-    if feito.get("feito") == HOJE.isoformat() and feito.get("versao") == 1:
-        return
+    dados, hist, agora = ler("tenis.json", None), ler("tenis_hist.json", {}), AGORA.isoformat(timespec="minutes")
+    velho = not dados or dados.get("versao") != 2 or AGORA - datetime.fromisoformat(dados["quando"]) > timedelta(hours=5)
+    if velho:
+        def csv_tenis(caminho):
+            txt = buscar(caminho, base=fonte)
+            if not fonte.startswith("file:"):
+                time.sleep(1)
+            return txt
+        base = json.loads((Path(__file__).parent / "tenis_base.json").read_text("utf-8"))
+        dados, recentes = tenis.atualizar(csv_tenis, base, HOJE)
+        dados = {"versao": 2, "quando": agora, **dados}
+        gravar("tenis.json", dados)
+        tenis.resolver(hist, recentes, HOJE)
+        print(f"Ténis: {len(dados['jogadores'])} jogadores, último torneio começado a {dados['ultimoTorneio']}")
 
-    def csv_tenis(caminho):
-        txt = buscar(caminho, base=fonte)
-        if not fonte.startswith("file:"):
-            time.sleep(1)
-        return txt
-    base = json.loads((Path(__file__).parent / "tenis_base.json").read_text("utf-8"))
-    dados = tenis.atualizar(csv_tenis, base, HOJE)
-    gravar("tenis.json", {"versao": 1, **dados})
-    print(f"Ténis: {len(dados['jogadores'])} jogadores, último torneio começado a {dados['ultimoTorneio']}")
+    chave_api = os.environ.get("TENIS_KEY", "").strip()
+    antes = ler("tenis_jogos.json", {"jogos": []})
+    if not chave_api:
+        gravar("tenis_jogos.json", {"quando": agora, "semChave": True, "fora": 0, "jogos": []})
+        print("::warning::Ténis: falta a chave TENIS_KEY para ter os jogos do dia")
+    else:
+        try:
+            jogos, fora = tenis.jogos_do_dia(fixtures_tenis(chave_api), dados, AGORA, ZoneInfo("Europe/Lisbon"))
+            gravar("tenis_jogos.json", {"quando": agora, "fora": fora, "jogos": jogos})
+            for j in jogos:  # a tip fica gravada antes do jogo e depois já não muda
+                if not j["ch"] and (not j["t"] or f"{j['d']}T{j['t']}" > agora):
+                    hist[j["id"]] = {"d": j["d"], "pick": j["pick"], "outro": j["outro"], "p": j["p"], "res": None}
+            print(f"Ténis: {len(jogos)} jogos analisados, {fora} sem dados de um dos jogadores")
+        except Exception as erro:
+            codigo = getattr(erro, "code", None)
+            gravar("tenis_jogos.json", {**antes, "erro": "chave" if codigo in (401, 403) else "ligação"})
+            print(f"::warning::Ténis: jogos do dia não atualizados ({type(erro).__name__} {codigo or ''})")
+    desde = (HOJE - timedelta(days=200)).isoformat()
+    gravar("tenis_hist.json", {k: v for k, v in hist.items() if v["d"] >= desde})
 
 
 if __name__ == "__main__":

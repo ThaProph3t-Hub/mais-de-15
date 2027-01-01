@@ -1,6 +1,6 @@
 // Rede primeiro, sem confiar na cópia do navegador; sem internet, mostra a última versão guardada.
-const C = "over15-v8";
-const BASE = ["./", "index.html", "estilo.css?v=8", "app.js?v=8", "fontes/sofia-latin.woff2", "manifest.webmanifest", "icone-192.png"];
+const C = "over15-v9";
+const BASE = ["./", "index.html", "estilo.css?v=9", "app.js?v=9", "fontes/sofia-latin.woff2", "manifest.webmanifest", "icone-192.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(C).then(c => c.addAll(BASE.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
